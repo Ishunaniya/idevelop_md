@@ -103,7 +103,7 @@ flowchart TD
 
 本次直接读取公共头、冰雪目录全部实现，以及 `VisionTask`、配置适配、模型注册、RKNN 显式输出解析、通用 decoder、CMake、测试和宿主相关代码。冰雪三个 `.cpp` 合计 933 行；加上两个私有头和客户公共头，直接相关 C++/头文件共 1,155 行，按当前文件物理行数统计，包含空行和注释。
 
-本文说明当前实现，不把归档目录中的旧源码作为当前版本。已有的[算法与 API 核验](evs_ice/evs_ice_算法与API核验.md)、[库关系专项报告](卷扬冰雪库与核心库_架构关系_API差异及影响核验.md)可补充历史演变和验证记录。
+本文说明当前实现，不把归档目录中的旧源码作为当前版本。已有的[算法与 API 核验](evs_ice_算法与API核验.md)、[库关系专项报告](../卷扬冰雪库与核心库_架构关系_API差异及影响核验.md)可补充历史演变和验证记录。
 
 ---
 
@@ -1004,7 +1004,7 @@ Qt宿主也在采集后调用相同Detector，线程和界面交付属于独立�
 | `EVS_BUILD_LEGACY_TOOLS` | 默认 OFF；旧评测/采集工具需另行开启，不等于新冰雪 CLI |
 | `winch_ice_ui` | 独立 UI 开关，默认 OFF；要求 Linux、SHARED/OPENCV=ON、Qt5≥5.12、GStreamer≥1.16 |
 
-UI 不受普通 TOOLS 开关关闭影响，内部仍必需 GStreamer，不能用 `EVS_WITH_GSTREAMER=OFF` 取消 UI 的取流依赖。更完整的产品 UI 生命周期见 [UI 专项逻辑分析](evs_ice_ui/evs_ice_ui_逻辑分析.md)。
+UI 不受普通 TOOLS 开关关闭影响，内部仍必需 GStreamer，不能用 `EVS_WITH_GSTREAMER=OFF` 取消 UI 的取流依赖。更完整的产品 UI 生命周期见 [UI 专项逻辑分析](../evs_ice_ui/evs_ice_ui_逻辑分析.md)。
 
 ### 8.2 链接注意点
 

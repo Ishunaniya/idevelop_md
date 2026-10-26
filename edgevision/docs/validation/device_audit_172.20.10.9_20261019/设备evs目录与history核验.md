@@ -272,7 +272,7 @@ C++ 演示给出的默认标签为 dry_road、fully_snowy、icy、snow_blowing�
 没有把历史命令当作成功执行记录；没有宣称实际 UI/NPU/相机本次运行通过；没有把分类置信度、
 候选包围框或图像规则比例当作已验证的模型矩形框覆盖率。
 
-证据已归档到本机 `/home/tronlong/lyp/perCode/idevelop_md/edgevision/device_audit_172.20.10.9_20261019/`，没有上传或更改设备：
+证据已归档到本机 `/home/tronlong/lyp/perCode/idevelop_md/edgevision/docs/validation/device_audit_172.20.10.9_20261019/`，没有上传或更改设备：
 
 - `files.tsv`：完整文件清单、权限、大小、mtime、SHA-256。
 - `inventory.json`：初始目录、脱敏文本、账户可见历史与系统快照。

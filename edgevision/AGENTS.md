@@ -2,11 +2,13 @@
 
 这份指南用于接手项目、定位改动和执行验证。先看下面的状态与阅读入口，再按任务查阅细节。
 
+**资料导航（2026-10-26整理）**：查找需求、技术报告、SDK或历史证据，先看[README](README.md)。技术分析位于 `docs/`，SDK交付位于 `releases/`，历史快照位于 `archives/`；本次仅整理文档目录，以下源码和测试基线保留原日期。
+
 **当前状态（2026-10-23，提交 `427a3a6`）**：冰雪仍用单类YOLOX定位＋HSV框内面积粗估；临时卷扬候选、业务对象存在性及valid契约沿用d6b63ba。
 
-**最新接入变化**：4e193f3新增冰雪诊断日志与成功帧窗口；427a3a6统一公共类型为`evs::ErrorCode`、`evs::ResultCode`、`evs::AlertLevel`。宿主须更新类型引用，并配套保留`winch_ice.h`及`status.h`。详见[分析报告](edgevision分析报告.md)6.5.4、9.1及9.6。
+**最新接入变化**：4e193f3新增冰雪诊断日志与成功帧窗口；427a3a6统一公共类型为`evs::ErrorCode`、`evs::ResultCode`、`evs::AlertLevel`。宿主须更新类型引用，并配套保留`winch_ice.h`及`status.h`。详见[分析报告](docs/edgevision分析报告.md)6.5.4、9.1及9.6。
 
-**验证范围**：本次完成源码差异和头文件语法检查，未重跑完整构建或板测。d6b63ba的mock CTest6/6、8/8、6/6及模型记录保留原基线，最新检查见[增量核验记录](edgevision分析报告.md#1253-2026-10-23两条提交的增量核对)。
+**验证范围**：本次完成源码差异和头文件语法检查，未重跑完整构建或板测。d6b63ba的mock CTest6/6、8/8、6/6及模型记录保留原基线，最新检查见[增量核验记录](docs/edgevision分析报告.md#1253-2026-10-23两条提交的增量核对)。
 
 | 你要做什么 | 从这里开始 |
 | --- | --- |
@@ -22,10 +24,10 @@
 ## 1. 路径、用途与事实基线
 
 - 本文件位于 `/home/tronlong/lyp/perCode/idevelop_md/edgevision/AGENTS.md`，是针对外部源码仓库生成的开发上下文。
-- 实际源码根目录：`/home/tronlong/lyp/code/edgevision`。当前文档目录没有复制源码；不要把这里误当成能直接执行 `cmake -S .` 的源码根目录。
+- 实际源码根目录：`/home/tronlong/lyp/code/edgevision`。当前目录用于资料管理，`archives/` 中的源码是历史快照；构建和源码 Git 操作应显式使用实际源码根目录。
 - 本文中的 `include/`、`src/`、`configs/`、`docs/` 等相对路径，除特别注明外，均相对于实际源码根目录。执行 Git、构建、搜索和运行命令时显式指定源码路径或先切换目录。
 - 初次检查日期：2026-10-15；本次更新日期：2026-10-23。分析提交为 `427a3a659603e78da43a4ba3f855667bd73ca99a`，直接父提交为 `4e193f3a1730ba3894a9ca7550e3f9106a7ac01a`，上一版文档基线为 `d6b63ba4e51cc4972c5d9f3fe76181a8908fa418`。实际历史链为 `5427d18 → b6c48a5 → cf3dd93 → 310010d → d6b63ba → 4e193f3 → 427a3a6`。核验分支为 `feature/split-core-plugin-libs`、HEAD为目标提交，外部工作区干净。
-- 2026-10-22曾通过 `git archive` 提取d6b63ba到 `/tmp/edgevision_audit_d6b63ba_20261022/source` 并独立构建。2026-10-23增量为15个文件、389行增加及89行删除；本次只读核对源码和公共类型语法，未生成新构建验收结论。证据及版本边界见[报告核验记录](edgevision分析报告.md#125-核验记录与复现归档)。后续接手时重新核对分支、HEAD和工作区状态。
+- 2026-10-22曾通过 `git archive` 提取d6b63ba到 `/tmp/edgevision_audit_d6b63ba_20261022/source` 并独立构建。2026-10-23增量为15个文件、389行增加及89行删除；本次只读核对源码和公共类型语法，未生成新构建验收结论。证据及版本边界见[报告核验记录](docs/edgevision分析报告.md#125-核验记录与复现归档)。后续接手时重新核对分支、HEAD和工作区状态。
 - 这是当时源码的事实记录。以后修改前先检查 `git status --short` 和相关实现；源码变化后同步更新本文，不能把历史测试结果当作当前保证。
 - 本文件不会因放在文档目录而自动成为外部源码目录的祖先级指令文件；在这里接手项目时，应主动读取本文并核对目标仓库自己的适用指令。
 
@@ -139,7 +141,7 @@ cmake --build /tmp/edgevision_audit_d6b63ba_20261022/build_mock -j4
 ctest --test-dir /tmp/edgevision_audit_d6b63ba_20261022/build_mock --output-on-failure -V
 ```
 
-2026-10-22的d6b63ba历史结果：无OpenCV共享CTest6/6，core235、ice静动各154；有OpenCV共享8/8，core235、ice静动各337、allocation75；有OpenCV纯静态6/6，失败均0。两个host日志CTest是打印演示，无行为断言。该轮新增候选分派、阈值隔离及清理回归，另以8项断言核验CLI候选JSON。v8/ALOG专项探针为310010d历史记录。OpenCV依赖仅解包到/tmp，完整命令见[报告核验记录](edgevision分析报告.md#125-核验记录与复现归档)。正式冰雪必须OpenCV ON和RKNN，mock测试不证明真实模型/相机有效。
+2026-10-22的d6b63ba历史结果：无OpenCV共享CTest6/6，core235、ice静动各154；有OpenCV共享8/8，core235、ice静动各337、allocation75；有OpenCV纯静态6/6，失败均0。两个host日志CTest是打印演示，无行为断言。该轮新增候选分派、阈值隔离及清理回归，另以8项断言核验CLI候选JSON。v8/ALOG专项探针为310010d历史记录。OpenCV依赖仅解包到/tmp，完整命令见[报告核验记录](docs/edgevision分析报告.md#125-核验记录与复现归档)。正式冰雪必须OpenCV ON和RKNN，mock测试不证明真实模型/相机有效。
 
 测试从构建目录运行，避免相对路径临时文件写入源码。旧235是核心程序检查数，不能代替全部CTest结果；此次未重跑真实ORT/RKNN、交叉编译或设备UI。
 
@@ -355,7 +357,7 @@ int main() {
 - 有效对象比例≥面积阈值时报警，每帧重算。HSV默认S≤80、V≥180，3×3开闭运算，分母含框内背景，反光误计/暗雪漏计及模型误检仍待现场验收。通用Result.targets清空，ice_ratio仅业务对象恰有一个且有效时有值，否则-1。
 - 公共TaskConfig.area_ratio仍.3；客户DetectConfig及冰雪文件默认.5。专用updateConfig整体更新置信度/NMS/面积阈值，非法更新保留旧配置；成功帧的候选列表不受这三个业务阈值筛减。
 - 新模型大小10,665,756字节；元数据声明RK3588、输入[1,3,640,640]、输出[1,8400,6]，不证明真实数值、RGB/BGR配套或RK3576兼容。旧模型1000帧板测不能作为新模型验收；新候选复制/JSON开销也未持续测量。
-- 冰雪算法与结果表见[报告5.10](edgevision分析报告.md#510-winchiceplugin卷扬定位与框内冰雪候选面积)、[9.6](edgevision分析报告.md#96-冰雪专用接口的数据契约)；模型证据见5.6.4，CLI/Qt输出范围见6.7。
+- 冰雪算法与结果表见[报告5.10](docs/edgevision分析报告.md#510-winchiceplugin卷扬定位与框内冰雪候选面积)、[9.6](docs/edgevision分析报告.md#96-冰雪专用接口的数据契约)；模型证据见5.6.4，CLI/Qt输出范围见6.7。
 
 ## 7. 地面坐标与标定
 
@@ -414,7 +416,7 @@ int main() {
 ### 9.2 更换模型时必须核对的契约
 
 - 共享helper在`src/backend/yolo_decode.h`，分派为v11 DFL→v8 split→v8 fused→YOLOX→v5。非80类显式路径在`src/backend/rknn/detection_rows.h`，由backend_factory独立选择；正式冰雪Detector固定单输出YOLOX，不走新增v8 helper。
-- 共享helper的v8 split/fused仍输出固定84列；split的4类score有角色歧义，fused按通道数值猜测box/score会受低分、归一化坐标影响。两者分数处理不等于完整sigmoid，固定640、候选0.05、分类NMS0.45。换模型先读[报告5.6.3](edgevision分析报告.md#563-cf3dd93共享yolov8-splitfused路径)。
+- 共享helper的v8 split/fused仍输出固定84列；split的4类score有角色歧义，fused按通道数值猜测box/score会受低分、归一化坐标影响。两者分数处理不等于完整sigmoid，固定640、候选0.05、分类NMS0.45。换模型先读[报告5.6.3](docs/edgevision分析报告.md#563-cf3dd93共享yolov8-splitfused路径)。
 - 旧COCO helper保留80类/640/anchors；rknn且classes!=80的flat6/v8/YOLOX显式单输出路径校验模型输入/行宽/元素数与数值。正式冰雪640单类YOLOX raw为[1,8400,6]、概率已激活，输出归一化[N,5]，NMS在插件执行。换模型核对具体分支，不能泛化任意raw布局。
 - d6b63ba的IUnfilteredDetectionInput只将上层decoder阈值设为0，不能撤销后端已有阈值/NMS/Top-K；正式冰雪专用单输出路径没有后端NMS。零分合法YOLOX行保留几何，有限原始数据经运算后几何不可表示时该零分行留空；正分同类问题仍拒帧，raw NaN/Inf仍拒绝。
 - 类别数/行宽不匹配可能安静地产生 0 框。模型结构、输出激活、输入缩放、颜色顺序、类别号与 letterbox 映射应一起核对。
@@ -469,7 +471,7 @@ int main() {
 - 调试 API 包括 `debugStats()`、`debugSnapshot()`、`setDebugConfig()`、`saveLastInput()`、`library_snapshot()`。默认不缓存每帧输入张量、不落盘，但基础统计仍会更新，不能把文档的“零开销”当作绝对事实。
 - 取证受 `enabled`、间隔/告警策略和 `max_dumps` 限制；性能修改避免无条件张量拷贝、逐框日志或无限落盘。
 - 全局日志sink借用对象的生命周期、ALOG注册和并发边界见10.5。
-- 4e193f3新增插件私有成功帧窗口计数，与核心debugStats分开；“成功”指到达插件汇总处，后续API结果复制失败不回滚计数，不能代替最终返回码统计。输出口径见10.5及[报告6.5.4](edgevision分析报告.md#654-冰雪诊断日志与成功帧窗口)。
+- 4e193f3新增插件私有成功帧窗口计数，与核心debugStats分开；“成功”指到达插件汇总处，后续API结果复制失败不回滚计数，不能代替最终返回码统计。输出口径见10.5及[报告6.5.4](docs/edgevision分析报告.md#654-冰雪诊断日志与成功帧窗口)。
 - `library_snapshot()` 的顶层 backend 标签当前优先命中始终定义的 mock 宏，不能仅靠该标签判断实际任务后端；核对任务快照和模型注册表。
 
 ### 10.5 宿主日志回调
@@ -480,18 +482,18 @@ int main() {
 - 注册/替换/注销无同步，安排在所有日志生产者启动前或停止后；固定回调可能被多线程同时调用。回调快速返回、自行过滤并隔离异常；库不捕获宿主回调异常，逃出任务析构可能触发terminate。默认桥也须在单线程先取得Logger::instance()完成登记，再启动混用ALOG/EVS的生产者。
 - 回调无userdata；msg/tag/file仅当次有效，异步入队须复制。消息最多1023字节并静默截断。Logger构造后清回调不会自动恢复桥。
 - Logger sink在锁外执行，解除不等待正在执行的副本。先停止并等待生产者，再解除回调和销毁借用对象；文件句柄切换也须避开并发写入。
-- host异步demo的有界队列满时丢最旧，输出stderr；未接真实zlog、按天滚动或后台文件服务。完整契约和可运行注册示例见[报告6.5](edgevision分析报告.md#65-日志统计与取证)、[9.7](edgevision分析报告.md#97-宿主接入alog回调)。
+- host异步demo的有界队列满时丢最旧，输出stderr；未接真实zlog、按天滚动或后台文件服务。完整契约和可运行注册示例见[报告6.5](docs/edgevision分析报告.md#65-日志统计与取证)、[9.7](docs/edgevision分析报告.md#97-宿主接入alog回调)。
 
 ## 11. 已核实的现存问题与文档偏差
 
-当前源码基线为427a3a6；本次只读核对两条增量提交及类型语法，未修改源码或重跑完整构建/板测。完整证据与历史区分见[报告8、12章](edgevision分析报告.md#八编译构建体系)。
+当前源码基线为427a3a6；本次只读核对两条增量提交及类型语法，未修改源码或重跑完整构建/板测。完整证据与历史区分见[报告8、12章](docs/edgevision分析报告.md#八编译构建体系)。
 
 1. 旧工具链接签名已由b6c48a5修复，310010d历史核验中开启LEGACY_TOOLS、关闭GStreamer的x86配置通过；zlib和旧GStreamer历史绝对路径仍在，完整构建未通过。
 2. x86_backend.cpp及gen_selfcheck_dataset.py仍带E-SafeNet保护头；需授权正常明文来源，普通x86编译未通过。build_check.bat仍过时。
 3. README等旧工况、热更新、fixtures、mapper说明可能落后，按模块/路径核对；不能再沿用“冰雪骨架”“OpenCV只加宏”“没有install”的旧结论。
 4. 冰雪模型已入库但install不部署；人员/高度库也不在安装集合。纯VisionTask动态宿主仍防as-needed裁掉插件，Detector直接引用ice符号。
 5. 新Qt UI严格选通道，单路同帧显示；相机CLI复用旧selector，缺失channel会回退、禁用项可能仍使用，存在采错设备但标任务通道的路径。UI保证不能推广到CLI。
-6. 冰雪仍是HSV粗估，snow_detections现临时为卷扬候选，最终冰雪模型目标仍待实现；Qt导出不含候选。模型于d6b63ba替换，后两条提交未改模型；旧通道0 7/7、1000帧及旧源码包证据不能转用于新模型或最新提交，见报告5.6.4、8.7。本次未复核firmware交付包的后续板端记录。
+6. 冰雪仍是HSV粗估，snow_detections现临时为卷扬候选，最终冰雪模型目标仍待实现；Qt导出不含候选。模型于d6b63ba替换，后两条提交未改模型；旧通道0 7/7、1000帧及旧源码包证据不能转用于新模型或最新提交，见报告5.6.4、8.7。本次未复核releases/交付包的后续板端记录。
 7. 人员/高度输入热更新、评测异常图统计/mAP口径、旧共享内存首次创建等问题未由本提交修复。
 8. 新旧插件兼容只验证特定v1头及同工具链；模型共享不等于infer线程安全，仍无自动dlopen插件管理器。
 9. cf3dd93标题提到冰雪split与直接框，实际只改共享helper；专用Detector不接此路径，输出仍为行矩阵，角色推断还存在合成反例。
