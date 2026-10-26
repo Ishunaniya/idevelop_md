@@ -1,8 +1,10 @@
 # qt5_qml_c001 源码说明
 
-本说明对应 2026-09-30 核验快照，分支 `feature/startup-update`，提交 `641af2c83ffe8ee9834f6de694c9d44a2de72f81`。源码位于 `/home/tronlong/lyp/code/qt5_qml_c001`，文档位于 `/home/tronlong/lyp/perCode/idevelop_md/qt5_qml_c001`。入口与工作约定见 [AGENTS.md](AGENTS.md)，结果与不确定项见 [核验记录.md](核验记录.md)。
+本说明对应 2026-09-30 核验快照，分支 `feature/startup-update`，提交 `641af2c83ffe8ee9834f6de694c9d44a2de72f81`。源码位于 `/home/tronlong/lyp/code/qt5_qml_c001`，文档位于 `/home/tronlong/lyp/perCode/idevelop_md/qt5_qml_c001`。入口与工作约定见 [AGENTS.md](AGENTS.md)，结果与不确定项见 [核验记录](verification.md)。
 
 补充核验日期：2026-10-02。源码 HEAD 与 2026-09-30 快照相同，核对结果见核验记录。日常阅读以本文件为主；设备异常直接进入 [故障排查 D01～D15](#device-troubleshooting)，目录附件分工见 [AGENTS.md](AGENTS.md)。
+
+设计参考见 [HMI 设计说明书](references/tpad-hmi-design.docx)，流程图静态副本见 [diagrams/](diagrams/)。2026-10-26 仅整理文档路径与导航，本文件保持完整；源码分析与设备验证范围仍以原核验记录为准。
 
 ## 项目位置与用途
 
@@ -12,7 +14,7 @@ README 将项目称为“RK3576 360 环视主程序（Qt5 QML）”。从入口�
 
 Git 分支 `feature/startup-update` 和跟踪引用 `origin/feature/startup-update` 的 ahead/behind 在本地均为 0；本次未访问远端、未切分支。Git 提交时间是作者记录的时间，不是设备发布或验收时间。最新提交与近期日志涉及启动升级、信号图标、设置落盘和录像告警，但这些日志标题不能替代当前源码核验。
 
-依据：[README](/home/tronlong/lyp/code/qt5_qml_c001/README.md)、[main.cpp](/home/tronlong/lyp/code/qt5_qml_c001/src/main.cpp)、[构建清单](/home/tronlong/lyp/code/qt5_qml_c001/qt5_qml_c001.pro)、[核验记录.md](核验记录.md) 中的历史检查结果。
+依据：[README](/home/tronlong/lyp/code/qt5_qml_c001/README.md)、[main.cpp](/home/tronlong/lyp/code/qt5_qml_c001/src/main.cpp)、[构建清单](/home/tronlong/lyp/code/qt5_qml_c001/qt5_qml_c001.pro)、[核验记录](verification.md) 中的历史检查结果。
 
 ## 工程构成与运行链路
 
@@ -272,7 +274,7 @@ Wi-Fi 类通过 `wpa_cli`、`wpa_supplicant`、`hostapd`、`udhcpc`、`ip`、ins
 
 ## 构建、测试与排查
 
-构建方法和实际失败见 [AGENTS.md](AGENTS.md) 与 [核验记录.md](核验记录.md)。当前主机 SDK 的 GStreamer、OpenCV、TurboJPEG、nanomsg 和 Qt private header 已找到，但 `.pro` 残留路径导致默认主构建失败；不能据此推断只补一条 include 后一定能链接成功。
+构建方法和实际失败见 [AGENTS.md](AGENTS.md) 与 [核验记录](verification.md)。当前主机 SDK 的 GStreamer、OpenCV、TurboJPEG、nanomsg 和 Qt private header 已找到，但 `.pro` 残留路径导致默认主构建失败；不能据此推断只补一条 include 后一定能链接成功。
 
 | 测试文件 | 实际作用 / 边界 |
 | --- | --- |
@@ -315,7 +317,7 @@ ffprobe -v error -count_frames -select_streams v:0 \
 
 ### 阅读顺序与故障索引
 
-先完成现场取证，再按下表进入对应小节。当前 `evidence/diagrams/` 只保留流程图；核验结果摘要见 [核验记录.md](核验记录.md)，原始附件已按用户要求删除。
+先完成现场取证，再按下表进入对应小节。当前 `diagrams/` 只保留流程图静态副本；核验结果摘要见 [核验记录](verification.md)，原始核验附件已按用户要求删除。
 
 | 入口 | 现象 | 首先区分 |
 | --- | --- | --- |
