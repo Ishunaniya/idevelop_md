@@ -2,6 +2,8 @@
 
 本目录保存 EdgeVision 的需求、技术分析、SDK交付包和历史核验资料。实际开发源码位于 `/home/tronlong/lyp/code/edgevision`；构建和源码 Git 操作应在该源码仓库执行。
 
+**源码版本（2026-10-28）**：总体、冰雪及架构关系分析按 `feature/split-core-plugin-libs` 的 `e3e86d9` 更新；[统一demo](docs/edgevision分析报告.md#67-冰雪-demo-与-qt-quick-宿主)使用 image/camera/ui 子命令。现有SDK仍为下表版本，历史板测不自动覆盖新源码。高度限位专题分析的是另一分支的 `3dec8e4`，与本分支占位实现有区别。
+
 ## 按用途查找
 
 | 你要做什么 | 阅读入口 |
@@ -12,7 +14,7 @@
 | 理解核心库和冰雪库的关系 | [架构关系、API差异及影响核验](docs/卷扬冰雪库与核心库_架构关系_API差异及影响核验.md) |
 | 阅读冰雪算法、API和调用链 | [冰雪插件库分析报告](docs/evs_ice/evs_ice冰雪插件库分析报告.md)、[算法与API核验](docs/evs_ice/evs_ice_算法与API核验.md) |
 | 阅读高度限位实现 | [高度限位插件库分析报告](docs/evs_height_limit/evs_height_limit高度限位开关插件库分析报告.md) |
-| 理解冰雪UI实现 | [UI逻辑分析](docs/evs_ice_ui/evs_ice_ui_逻辑分析.md)、[UI接入实现方案](docs/evs_ice_ui/evs_ice_ui_接入实现方案.md) |
+| 理解历史冰雪UI实现（当前统一入口见总体报告6.7） | [UI逻辑分析](docs/evs_ice_ui/evs_ice_ui_逻辑分析.md)、[UI接入实现方案](docs/evs_ice_ui/evs_ice_ui_接入实现方案.md) |
 | 查UI板端记录、日志和截图 | [实现与板端验证](docs/evs_ice_ui/evs_ice_ui_实现与板端验证.md)、[核验与优化](docs/evs_ice_ui/evs_ice_ui_核验与优化.md)；配套证据保存在同目录的 `validation_20261021/` 和 `review_20261021/` |
 | 拿SDK或接入客户程序 | [客户接入说明](releases/卷扬冰雪客户接入说明_v1.md)，包版本见下表 |
 | 查设备操作和重锤模型记录 | [设备目录与history核验](docs/validation/device_audit_172.20.10.9_20261019/设备evs目录与history核验.md)、[重锤模型核验与测试](docs/validation/zch_model_test_20261019/重锤模型核验与测试.md) |

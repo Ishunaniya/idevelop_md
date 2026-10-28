@@ -1,16 +1,18 @@
 # EdgeVision 仓库深度分析报告
 
-> 初次分析：2026 年 10 月 15 日；本次增量核验：2026 年 10 月 23 日，源码说明基线由d6b63ba更新至427a3a6。
+> **版本说明**：源码核验基线为 `e3e86d9`；历史构建、模型和板测记录保留各自提交及日期。源码核对不能代替真实模型、设备和二进制兼容验证。
+
+> 初次分析：2026 年 10 月 15 日；2026 年 10 月 23 日核验至 `427a3a6`，2026 年 10 月 28 日核对后续源码差异并更新相关章节。
 > 源码仓库：`/home/tronlong/lyp/code/edgevision`。
-> 分析提交：`427a3a659603e78da43a4ba3f855667bd73ca99a`；直接父提交为 `4e193f3a1730ba3894a9ca7550e3f9106a7ac01a`，上一版报告基线为 `d6b63ba4e51cc4972c5d9f3fe76181a8908fa418`。
-> 核验分支：`feature/split-core-plugin-libs`；本次 HEAD 为 `427a3a6`，外部源码工作区干净。本次只读核对增量源码与公共类型语法，没有重新执行完整构建或设备验收。
+> 分析提交：`e3e86d96beb600aae7aee7cccb289cd543382ea6`；上一版报告基线为 `427a3a659603e78da43a4ba3f855667bd73ca99a`。
+> 核验分支：`feature/split-core-plugin-libs`；2026 年 10 月 28 日 HEAD 为 `e3e86d9`，工作区干净。新版本无 OpenCV mock CTest 为 6/6；未完成设备验收。
 > 结构沿用“概述 → 平台 → 目录 → 架构 → 模块 → 工具 → 数据流 → 构建 → 接口 → 安全 → 场景 → 总结”的十二章层次。
 
-**阅读结论**：冰雪仍使用“单类 YOLOX 定位卷扬＋框内 HSV 面积粗估”。d6b63ba的临时卷扬候选、业务对象存在性和计量有效性契约继续保持：`result_code=1`只表示存在业务卷扬对象，比例须逐项检查`valid`。4e193f3补充冰雪诊断日志与成功帧窗口统计；427a3a6将公共返回类型统一到`evs/status.h`的`evs`命名空间。CLI候选JSON、Qt导出范围、共享YOLOv8及模型均未由这两条提交改变。
+**阅读结论**：冰雪仍使用“单类 YOLOX 定位卷扬＋框内 HSV 面积粗估”。`snow_detections` 是临时卷扬候选；`result_code=1`只表示存在业务卷扬对象，比例须逐项检查`valid`。当前图片、相机和 UI 统一由 `winch_ice_demo` 的三个模式提供；Logger 等级及冰雪错误、配置和失败清理已有变化。详情见5.10、6.5、6.7和9.6。
 
-**本次变化**：`d6b63ba → 4e193f3 → 427a3a6` 合计15个文件变更，389行增加、89行删除。前者改动冰雪API、插件及计量日志；后者迁移`ErrorCode/ResultCode/AlertLevel`并同步测试、工具及源码仓库文档引用。详见6.5.4、9.1、9.6及12.5.3。上一轮`310010d → d6b63ba`的13文件及模型替换记录保留在12.5.1；模型仍为10,665,756字节。
+**历史变化**：`d6b63ba → 4e193f3 → 427a3a6` 合计15个文件变更，389行增加、89行删除。前者改动冰雪API、插件及计量日志；后者迁移`ErrorCode/ResultCode/AlertLevel`并同步测试、工具及源码仓库文档引用。详见6.5.4、9.1、9.6及12.5.3。上一轮`310010d → d6b63ba`的13文件及模型替换记录保留在12.5.1；模型仍为10,665,756字节。
 
-**验证边界**：本次完成提交差异检查与C++17类型引用语法检查，未重跑CTest、交叉编译、真实NPU或相机/Qt，也未复核releases/交付包的后续板端记录。2026-10-22的d6b63ba固定快照`/tmp/edgevision_audit_d6b63ba_20261022/source`及其mock CTest6/6、8/8、6/6、核心235、冰雪154/337、分配失败75和CLI候选JSON8项断言，均保留为该提交的历史结果。
+**验证边界**：`e3e86d9` 的无 OpenCV mock CTest 共享配置 6/6、纯静态配置 4/4，见8.3；未运行 OpenCV、真实 NPU、相机、Qt、交叉编译或二进制混用验证。2026-10-23的类型语法检查和2026-10-22的d6b63ba构建、模型与CLI数据均保留原提交及环境，不能视为新版本验收。
 
 **先掌握调用主线**：一个功能建一个 `VisionTask`，用 `initialize()` 读取 YAML 并初始化一次；宿主每帧提供原图 `Frame` 和当前工况 `MachineContext`，调用 `detect()` 后读取结果；停止任务时 `release()`。库内部完成预处理、推理、解码、地面映射和功能判断。[最简代码见 11.1](#111-场景一一个功能一个任务逐帧检测)。
 
@@ -24,14 +26,14 @@
 | 适配新增YOLOv8输出、接入宿主日志 | [解码5.6.3](#563-cf3dd93共享yolov8-splitfused路径)、[日志6.5](#65-日志统计与取证)、[注册示例9.7](#97-宿主接入alog回调) |
 | 对接宿主、相机和结果结构 | [第九章](#九接口设计规范)、[第六章](#六工具与辅助能力详解) |
 | 理解候选列表、业务对象及计量有效性 | [结果5.10.2](#5102-结果与报警)、[契约9.6](#96-冰雪专用接口的数据契约) |
-| 接入新增冰雪功能与实时界面 | [算法5.10](#510-winchiceplugin卷扬定位与框内冰雪候选面积)、[工具6.7](#67-新增冰雪-cli-与-qt-quick-宿主)、[示例11.7](#117-场景七接入冰雪-api-和实时-ui) |
-| 核对最新类型迁移、日志统计与验证范围 | [窗口统计6.5.4](#654-冰雪诊断日志与成功帧窗口)、[公共类型9.6](#96-冰雪专用接口的数据契约)、[增量记录12.5.3](#1253-2026-10-23两条提交的增量核对) |
+| 接入新增冰雪功能与实时界面 | [算法5.10](#510-winchiceplugin卷扬定位与框内冰雪候选面积)、[工具6.7](#67-冰雪-demo-与-qt-quick-宿主)、[示例11.7](#117-场景七接入冰雪-api-和实时-ui) |
+| 核对当前冰雪接口、日志和验证范围 | [日志6.5](#65-日志统计与取证)、[统一demo6.7](#67-冰雪-demo-与-qt-quick-宿主)、[公共接口9.6](#96-冰雪专用接口的数据契约)、[构建验证8.3](#83-固定提交的本次构建验证) |
 | 复现历史构建、核对既有证据 | [构建8.3](#83-固定提交的本次构建验证)、[历史板测8.7](#87-已有板端证据的本次复核)、[核验附录12.5](#125-核验记录与复现归档) |
 | 评估现存问题和后续工作 | [第十章](#十安全与加密)、[第十二章](#十二总结) |
 
-**证据约定**：新增说明按427a3a6源码核对；既有构建、数量、图表及示例运行结果按段落所列提交和日期解释，不随文档版本升级。正文未另标注的“本次实测”沿用2026-10-22的d6b63ba核验；2026-10-23的检查范围见12.5.3。涉及本轮变更的冰雪实现及status.h链接已校准到427a3a6，其余保留d6b63ba行号。架构专项报告中的旧证据目录已不在所列路径，该报告8.2节标明可用性；本次未据此重新确认历史测试。
+**证据约定**：现行实现以 `e3e86d9` 源码为准；既有构建、数量和设备记录按段落所列提交和日期解释，不随文档版本升级。源码链接指向工作区，行号可能随提交变化；固定版本可用 `git show <提交>:<路径>` 复核。历史证据目录或 `/tmp` 文件可能已清理，不能据路径文字假定仍存在。
 
-**文件形式**：10 张图片的数据已以 Base64 写入本 Markdown 文件，正文通过文内引用显示图片；单独保留本 `.md` 即可携带完整正文与图片数据，不再依赖外部 PNG、HTML 或 `assets` 目录。
+**文件形式**：历史图片数据以 Base64 保存在本 Markdown；当前正文使用其中适用的图片以及可直接维护的 Mermaid 图，不依赖外部 PNG、HTML 或 `assets` 目录。
 
 **图表阅读**：可先看[整体架构图](#41-整体分层)与[单帧检测流程图](#72-cpu-单帧检测主链)。图片数据集中存放在文件末尾的引用定义中，不占正文段落；请使用支持 `data:image/png;base64` 的 Markdown 阅读器，部分阅读器的安全策略可能拦截此格式。图2、4、9沿用5427d18的任务架构及正常流程；图5按d6b63ba的候选分流重绘；新宿主日志回调须不抛异常，异常边界见6.5.1。图10保留310010d的构建关系，本轮目标与CTest个数未变，程序内部检查数见8.3；其余图保留通用链路。ALOG的独立分流见6.5.1。新增冰雪与 UI 数据流见 7.7。全部图片仍内嵌在本文件中。
 
@@ -67,17 +69,17 @@ EdgeVision 是面向起重机安全检测的 **C++17 视觉算法库**。宿主�
 
 ### 1.2 源码规模与分析范围
 
-以下保留 `d6b63ba` 的Git跟踪文件及固定快照统计，未作为427a3a6的行数重新计算；不包含源码工作区新增和修改的未提交文件：
+以下在 `e3e86d9` 的干净源码树中按 `git ls-files` 统计；物理行数包含注释和空行，排除带保护头的二进制内容，不包含未跟踪构建产物：
 
 | 项目 | 当前快照 |
 | --- | --- |
-| 跟踪文件 | 155 个，包含源码、文档、配置、模型及评测图像 |
-| `.cpp` | 45 个，其中 1 个带加密头，无法按明文分析 |
-| `.h` | 49 个（含旧接口兼容测试头） |
-| 明文 C++/头文件物理行数 | 15,263 行，包含工具和测试，未去除注释/空行 |
-| `src/` 与 `include/` 中的 C++/头文件 | 63 个，其中明文部分 7,519 行 |
+| 跟踪文件 | 149 个，包含源码、文档、配置、模型及评测图像 |
+| `.cpp` | 44 个，其中 1 个带保护头，无法按明文分析 |
+| `.h` | 45 个，已不含删除的旧接口兼容测试头 |
+| 明文 C++/头文件物理行数 | 18,454 行，包含工具和测试 |
+| `src/` 与 `include/` 中的 C++/头文件 | 62 个，其中明文部分 8,479 行 |
 | Markdown / YAML / DOCX | 18 / 10 / 1 个 |
-| 已入库模型 | `yolov5s.onnx` 约 29 MB；`winch_model.rknn` 本轮替换为10,665,756字节 |
+| 已入库模型 | `yolov5s.onnx` 约 29 MB；`winch_model.rknn` 为10,665,756字节，源自d6b63ba替换 |
 
 分析覆盖公共接口、任务主链、配置、模型注册、明文后端、共享解码器、地面映射、三个插件目录、采集工具、共享内存、调试、评测、CMake 和测试。未解读受保护的 x86 实现与自检生成脚本，新增 Qt 宿主及测试也已读代码；未审计外部产品 Qt 宿主或 RKNN/RGA SDK 内部。
 
@@ -121,7 +123,7 @@ EdgeVision 是面向起重机安全检测的 **C++17 视觉算法库**。宿主�
 
 核心 mock 库使用标准 C++，不要求摄像头或图形环境。RKNN/ORT 的实现细节放在相应后端，公共推理接口不暴露 SDK 类型。
 
-采集工具依赖 Linux V4L2、POSIX 共享内存及可选 GStreamer/RGA。CMake 实际用 `if(NOT WIN32)` 包住部分 Linux 工具，条件比真正支持的平台更宽，因此不能据此宣称 macOS/BSD 采集可用。[IInferBackend](/home/tronlong/lyp/code/edgevision/include/evs/iinfer_backend.h:13)、[采集构建条件](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:407)。
+采集工具依赖 Linux V4L2、POSIX 共享内存及可选 GStreamer/RGA。CMake 实际用 `if(NOT WIN32)` 包住部分 Linux 工具，条件比真正支持的平台更宽，因此不能据此宣称 macOS/BSD 采集可用。[IInferBackend](/home/tronlong/lyp/code/edgevision/include/evs/iinfer_backend.h:13)、[采集构建条件](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)。
 
 ---
 
@@ -169,12 +171,10 @@ edgevision/
 │   ├── eval_offline/             # 评测 CLI、数据生成脚本、fixtures
 │   ├── v4l2_detect/              # 采集、RGA、框共享内存及启动脚本
 │   ├── task_cam/                 # 经过 VisionTask 的旧相机示例
-│   ├── ice_replay/               # P6 图片回放、序列及宿主门控
-│   ├── winch_ice_demo/           # 无窗口的冰雪相机 CLI
-│   ├── winch_ice_ui/             # Qt Quick 单路实时宿主及测试
+│   ├── winch_ice_demo/           # 图片、相机和 Qt UI 统一宿主及测试
 │   └── linux_source/             # 只有宿主分工说明，无独立可执行目标
 ├── configs/                      # 任务 YAML 与 camera_config.json
-├── tests/                        # 核心、冰雪、OOM、兼容、CLI及host日志演示
+├── tests/                        # 核心、冰雪、OOM、插件集成、CLI及host日志演示
 ├── eval_onnx_demo/               # bus.ppm 和模型自检标注
 ├── docs/                         # API、集成、采集、交叉编译、现场修改
 ├── yolov5s.onnx                  # 已跟踪 ONNX 模型
@@ -183,7 +183,7 @@ edgevision/
 
 当前没有完整 `models/` 目录或所有部署配置。冰雪已有 `winch_model.rknn`，但仍须独立部署。`yolox.rknn`、训练后的高度模型，以及 README 中部分 yolo11 配置和改名程序需由外部交付。
 
-`tools/v4l2_detect/main.cpp.bak_20261007_200859` 是已入库备份，不在构建清单；`build/` 等构建目录也不属于当前跟踪源码结构。真正的编译范围以 [EVS_SRC](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:35) 和工具目标声明为准。
+`tools/v4l2_detect/main.cpp.bak_20261007_200859` 是已入库备份，不在构建清单；`build/` 等构建目录也不属于当前跟踪源码结构。真正的编译范围以 [EVS_SRC](/home/tronlong/lyp/code/edgevision/CMakeLists.txt) 和工具目标声明为准。
 
 ---
 
@@ -218,7 +218,7 @@ VisionTask 实例 B ── shared_ptr ─┘
                   └─ 独立规则状态 / decoder / mapper / 调试统计
 ```
 
-模型后端按 `(backend, model_path)` 复用，而非按功能号复用。这允许三类人员功能共享同一模型，但不会自动合并它们的区域规则。[任务成员](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:80)、[注册表获取](/home/tronlong/lyp/code/edgevision/src/core/model_registry.cpp:10)。
+模型后端按 `(backend, model_path)` 复用，而非按功能号复用。这允许三类人员功能共享同一模型，但不会自动合并它们的区域规则。[任务成员](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)、[注册表获取](/home/tronlong/lyp/code/edgevision/src/core/model_registry.cpp:10)。
 
 ### 4.4 生命周期与并发边界
 
@@ -240,7 +240,7 @@ VisionTask 实例 B ── shared_ptr ─┘
 
 一组功能库不等于一个功能实例：人员库登记三个模块号，每个 `VisionTask` 仍按 YAML 选择一个功能。动态插件依赖同一核心共享库中的工厂表，插件间不互相依赖；宿主按需链接核心和功能库。常规静态测试和旧工具整库链接四份归档；新动态冰雪工具直接链接core+ice。
 
-父提交137a845已把 `decode_person()` 移入核心decoder，使flat6解码独立于人员规则库；5427d18沿用这一边界，并新增冰雪算法和接口。人员连续帧与模型共享方式未变。[插件目标定义](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:139)、[解码辅助函数](/home/tronlong/lyp/code/edgevision/src/core/detection_decoder.cpp:30)。
+父提交137a845已把 `decode_person()` 移入核心decoder，使flat6解码独立于人员规则库；5427d18沿用这一边界，并新增冰雪算法和接口。人员连续帧与模型共享方式未变。[插件目标定义](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)、[解码辅助函数](/home/tronlong/lyp/code/edgevision/src/core/detection_decoder.cpp:30)。
 
 ---
 
@@ -252,13 +252,13 @@ VisionTask 实例 B ── shared_ptr ─┘
 
 主接口保留 `initialize(path)`、`detect()`、`detectPrepared()`、`updateConfig(path)`、`release()`，新增 `initialize(const TaskConfig&)`、`updateConfig(const TaskConfig&)` 及借用的 `functionPlugin()`。后者仅在初始化成功后非空，释放后失效，调用方串行访问且不负责删除。返回类型是可写IFunctionPlugin*，借用表示所有权，不表示只读；直接调用configure/decide/reset会绕过统一任务装配和推理流程。[公共声明](/home/tronlong/lyp/code/edgevision/include/evs/vision_task.h:25)
 
-初始化顺序改为：解析公共配置及功能专属选项 → 创建插件并调用可选 `validate_task()` → 获取模型引用 → 验证后端输入输出契约 → 创建 decoder、配置插件和 mapper → 配置预处理 → 可选 warmup → 提交。模型引用由局部 `ModelLease` 守护，失败或分配异常会释放引用与半初始化状态；正常 `release()` 不再依赖模型路径非空才归还引用。通用VisionTask没有统一把所有分配异常转成错误码；专用Detector在外层捕获并清理。[初始化与租约](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:124)
+初始化顺序改为：解析公共配置及功能专属选项 → 创建插件并调用可选 `validate_task()` → 获取模型引用 → 验证后端输入输出契约 → 创建 decoder、配置插件和 mapper → 配置预处理 → 可选 warmup → 提交。模型引用由局部 `ModelLease` 守护，失败或分配异常会释放引用与半初始化状态；正常 `release()` 不再依赖模型路径非空才归还引用。通用VisionTask没有统一把所有分配异常转成错误码；专用Detector在外层捕获并清理。[初始化与租约](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)
 
-成功初始化后再次调用仍直接返回 0，不切模型。旧人员/高度插件 warmup 失败只警告；实现 `IFunctionTaskHooks` 的冰雪插件要求启用的 warmup 成功，否则初始化失败并回滚。[预热](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:200)
+成功初始化后再次调用仍直接返回 0，不切模型。旧人员/高度插件 warmup 失败只警告；实现 `IFunctionTaskHooks` 的冰雪插件要求启用的 warmup 成功，否则初始化失败并回滚。[预热](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)
 
-`acceptFrame()` 仍检查初始化、data、尺寸、白名单；同步主链经契约分派推理、解码、坐标回映、地面量、功能判断、统计/取证。拒帧、预处理或推理失败新增可选 `reject_frame()` 回调，冰雪会清旧报告与报警。旧插件没有此扩展，前置错误仍未必重置调用方复用的 Result；所有宿主都必须先看返回值。[拒帧及推理](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:309)
+`acceptFrame()` 仍检查初始化、data、尺寸、白名单；同步主链经契约分派推理、解码、坐标回映、地面量、功能判断、统计/取证。拒帧、预处理或推理失败新增可选 `reject_frame()` 回调，冰雪会清旧报告与报警。旧插件没有此扩展，前置错误仍未必重置调用方复用的 Result；所有宿主都必须先看返回值。[拒帧及推理](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)
 
-`d6b63ba` 新增独立标记接口 `IUnfilteredDetectionInput`。任务通过 `dynamic_cast` 检查插件是否选择该能力：命中时把上层 decoder 的置信度阈值设为0，其它插件仍使用原配置阈值。原 `IFunctionPlugin` 和 `IFunctionTaskHooks` 的虚表不变；标记不会撤销后端已经执行的阈值、NMS或Top-K，不能泛化为所有模型都能取回完整原始候选。[标记声明](/home/tronlong/lyp/code/edgevision/include/evs/function_task_hooks.h:26)、[任务分派](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:352)
+`d6b63ba` 新增独立标记接口 `IUnfilteredDetectionInput`。任务通过 `dynamic_cast` 检查插件是否选择该能力：命中时把上层 decoder 的置信度阈值设为0，其它插件仍使用原配置阈值。原 `IFunctionPlugin` 和 `IFunctionTaskHooks` 的虚表不变；标记不会撤销后端已经执行的阈值、NMS或Top-K，不能泛化为所有模型都能取回完整原始候选。[标记声明](/home/tronlong/lyp/code/edgevision/include/evs/function_task_hooks.h:26)、[任务分派](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)
 
 ### 5.2 配置解析与热更新
 
@@ -285,7 +285,7 @@ VisionTask 实例 B ── shared_ptr ─┘
 
 支持的兼容名包括 `model`/`Model_path`、`camera_ids`/`video_channel`、`score_threshold`/`confidence_threshold`、`thresholds.score`。部分数值使用宽松的 `strtol/strtod` 转换，未知键多被忽略；配置能读入不代表全部字段有效或生效。[解析入口](/home/tronlong/lyp/code/edgevision/src/core/config.cpp:107)、[字段分派](/home/tronlong/lyp/code/edgevision/src/core/config.cpp:235)。
 
-新增内部 `ConfigDocument` / `FunctionConfigRegistration`，按模块号把原始键节点交功能库适配器；`FunctionOptions` 随实例保存，不增加 `TaskConfig` 成员。冰雪库加载后才为简化 YAML 补齐模型契约、默认关闭 ground，并将相对模型路径按 YAML 目录归一化；其它模块路径仍按进程当前目录。冰雪额外拒绝所列重复键、非法布尔/整数/非有限浮点及未知 `ice_*`，并不等于所有 YAML 键都有完整 schema 校验。[适配登记](/home/tronlong/lyp/code/edgevision/src/core/config_internal.h:20)、[冰雪适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:27)
+新增内部 `ConfigDocument` / `FunctionConfigRegistration`，按模块号把原始键节点交功能库适配器；`FunctionOptions` 随实例保存，不增加 `TaskConfig` 成员。冰雪库加载后才为简化 YAML 补齐模型契约、默认关闭 ground，并将相对模型路径按 YAML 目录归一化；其它模块路径仍按进程当前目录。冰雪额外拒绝所列重复键、非法布尔/整数/非有限浮点及未知 `ice_*`，并不等于所有 YAML 键都有完整 schema 校验。[适配登记](/home/tronlong/lyp/code/edgevision/src/core/config_internal.h:20)、[冰雪适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)
 
 `ground.cameras[].params` 保存 mapper 专属字符串，由 mapper 再使用 `ground_param_int/float/bool/float_array` 读取，减少公共结构随算法增长而变化。
 
@@ -300,7 +300,7 @@ VisionTask 实例 B ── shared_ptr ─┘
 | 输入尺寸、颜色格式、letterbox、`video_channel` | 人员/高度仍未比较且不应用；冰雪 hooks 明确拒绝改变 |
 | `nms_threshold` | 旧 COCO helper 仍不读取；冰雪插件自己的 NMS 实际使用此值 |
 
-**历史最小实测（2026-10-15，人员任务）**：将输入宽度从 64 改为 32，更新返回 0，`inputWidth()` 仍为 64。因此成功返回不代表新 YAML 中每个字段都已生效。[更新实现](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:419)。
+**历史最小实测（2026-10-15，人员任务）**：将输入宽度从 64 改为 32，更新返回 0，`inputWidth()` 仍为 64。因此成功返回不代表新 YAML 中每个字段都已生效。[更新实现](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)。
 
 新增先分配完整待提交 TaskConfig、FunctionOptions 和 TaskDebug 副本，再配置插件，最后以 `noexcept swap` 提交；模型/输入等不可变约束依对应插件检查。mapper 在临时容器中构造；任一 mapper 或插件配置失败时，已有任务继续使用旧配置。这种行为要求新增插件的configure先完成校验再改变成员状态；宿主ALOG回调也必须不抛异常，否则可能在交换已完成后逃出更新调用。人员插件更新配置不重置连续帧计数。
 
@@ -350,7 +350,7 @@ VisionTask 实例 B ── shared_ptr ─┘
 
 公共 `X86Backend` 接口、CMake 的 ORT 查找和相关测试均存在；文档描述了参考色块检测与真实 ONNX 模式。然而 `src/backend/x86/x86_backend.cpp` 的工作区及 HEAD 内容带 `E-SafeNet` 保护头，本次不能核验具体加载、张量转换和推理分支。
 
-因此这里只确认**接口与集成意图**，不把文档描述升格为本次明文审阅结论。构建时也要核对实际 ORT 检测结果，不能只看 `EVS_BACKEND=onnx`。[公共接口](/home/tronlong/lyp/code/edgevision/include/evs/x86_backend.h:32)、[ORT 查找](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:77)。
+因此这里只确认**接口与集成意图**，不把文档描述升格为本次明文审阅结论。构建时也要核对实际 ORT 检测结果，不能只看 `EVS_BACKEND=onnx`。[公共接口](/home/tronlong/lyp/code/edgevision/include/evs/x86_backend.h:32)、[ORT 查找](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)。
 
 #### 5.5.3 RKNN 加载与单帧推理
 
@@ -461,7 +461,7 @@ fused 通常要求恰好留下4个框通道，否则仅尝试一个特殊回退�
 
 #### 5.6.4 d6b63ba的模型替换与验证边界
 
-d6b63ba将`winch_model.rknn`由6,747,548字节替换为10,665,756字节，最新两条提交未再修改模型，SHA-256见12.5.1。新文件可读元数据声明目标 `rk3588`、编译工具链版本 `2.1.0+708089d1`、输入 `images [1,3,640,640]`（NCHW、float32）和输出 `predictions [1,8400,6]`（float32）；还声明mean为0、std为1、`rgb2bgr=True`。
+d6b63ba将`winch_model.rknn`由6,747,548字节替换为10,665,756字节；至 `e3e86d9` 的提交差异未再修改该文件，历史 SHA-256 见12.5.1。新文件可读元数据声明目标 `rk3588`、编译工具链版本 `2.1.0+708089d1`、输入 `images [1,3,640,640]`（NCHW、float32）和输出 `predictions [1,8400,6]`（float32）；还声明mean为0、std为1、`rgb2bgr=True`。
 
 输出形状与专用YOLOX解析契约相符，但二进制元数据不能证明实际坐标编码、概率激活、颜色/归一化配套或runtime可用。本次只核对文件和元数据，没有运行新模型；RK3576兼容、目标SDK查询、已知图像对照、真实定位精度及性能均须重新验证。旧模型的通道0/1000帧记录不能作为新文件的验收证据。
 
@@ -552,7 +552,7 @@ ctx.context_valid &&
 
 **文件**：`src/tasks/winch_ice/`，编入 `evs_ice` / `evs_ice_shared`。5427d18已实现计量链路，当前提交沿用；真实算法依赖 OpenCV core/imgproc，关闭该选项时冰雪配置返回 `NotSupported`。
 
-正式 `evs::winch_ice::Detector` 构造 RKNN、单类 YOLOX/class0、RGB、letterbox、关闭地面映射的 TaskConfig，再复用统一 VisionTask 和任务内唯一冰雪插件。没有正式人工框、固定 ROI 或 mock 回退。测试的 `PixelDetector` 可注入框，属于测试辅助，不能当成正式模型推理通过。[API 适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:20)、[测试辅助](/home/tronlong/lyp/code/edgevision/tests/ice_test_support.h:17)
+正式 `evs::winch_ice::Detector` 构造 RKNN、单类 YOLOX/class0、RGB、letterbox、关闭地面映射的 TaskConfig，再复用统一 VisionTask 和任务内唯一冰雪插件。没有正式人工框、固定 ROI 或 mock 回退。测试的 `PixelDetector` 可注入框，属于测试辅助，不能当成正式模型推理通过。[API 适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)、[当前测试](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp)
 
 每次调用都处理当前帧，包括重复时间戳；不消费工况、不缓存旧报警、不因报警退出。`exit_on_alarm` 仅解析保存兼容，工况门控、重试与报警保持由宿主负责。
 
@@ -565,7 +565,7 @@ ctx.context_valid &&
 | `snow_detections` 临时候选 | 仅取配置类别的合法框；像素宽高均须非零。保留低分、零分、重复和模型行顺序，不做置信度过滤、NMS、Top-K或两对象截断 | 提供同次推理的卷扬候选，名称沿用客户接口，不是冰雪模型输出 |
 | `objects` 业务对象 | 排除零分，即便业务阈值为0；正分且confidence≥阈值后按置信度降序NMS，IoU严格大于阈值才抑制。保留数>2则整帧OutOfRange并清空结果；成功时按中心x、再y排序 | 对业务卷扬逐框执行HSV计量与告警 |
 
-两条分支都使用原图像素左上角及宽高，端点经 `lround` 后裁到半开像素区间。候选列表不是原始张量：类别、合法性、原图裁剪和零像素面积检查仍会排除部分模型行。[分流实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:312)、[像素框](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:168)
+两条分支都使用原图像素左上角及宽高，端点经 `lround` 后裁到半开像素区间。候选列表不是原始张量：类别、合法性、原图裁剪和零像素面积检查仍会排除部分模型行。[分流实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)、[像素框](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)
 
 **像素舍入例外**：正分框的归一化宽高为正，但舍入后像素宽或高为0时，不进入候选列表；它仍可能进入业务 `objects`，计量为无效。第三个此类业务对象也会触发>2错误。因此，不能假设 `objects` 恒为候选数组的子集。[边界回归](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:676)
 
@@ -573,15 +573,15 @@ ctx.context_valid &&
 
 1. 小于3×3、保留对象相互交叠时，相关对象 `valid=false`、比例-1；没有通用遮挡检测。
 2. 从原图生成 HSV 候选，默认 S≤80、V≥180；灰度均值<12，或均值≥250且标准差<3，视为不可观测。无效对象可以随成功调用返回。
-3. 每框建立矩形 surface 掩码，与颜色候选求交，经3×3矩形核开、闭运算后裁回矩形。`ice_ratio=countNonZero(snow)/(框宽×框高)`，显示与分母使用同一像素框。[像素计量](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp:86)
+3. 每框建立矩形 surface 掩码，与颜色候选求交，经3×3矩形核开、闭运算后裁回矩形。`ice_ratio=countNonZero(snow)/(框宽×框高)`，显示与分母使用同一像素框。[像素计量](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp)
 
-计量先生成全图灰度及HSV候选，再为各对象分配全图 `surface/snow` 掩码，形态学运算也处理全图。`copyMasks()` 还复制全图掩码。新增候选数组又增加逐行转换、结果复制及可选JSON序列化开销；本次没有实测新模型的候选数或持续性能，不能沿用旧模型时延。[计量分配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp:103)、[结果复制](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:85)
+计量先生成全图灰度及HSV候选，再为各对象分配全图 `surface/snow` 掩码，形态学运算也处理全图。`copyMasks()` 还复制全图掩码。新增候选数组又增加逐行转换、结果复制及可选JSON序列化开销；本次没有实测新模型的候选数或持续性能，不能沿用旧模型时延。[计量分配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp)、[结果复制](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)
 
 HSV比例的分母包含框内支架和背景，是框内颜色粗估，不是真实卷扬表面分割，也不是模型置信度。反光/白背景可误计，暗雪/透明冰可漏计，灰度输入丢失颜色信息；无框不能证明现场无冰雪。
 
 #### 5.10.2 结果与报警
 
-`d6b63ba` 将 `result_code` 从“存在有效计量”改为“存在业务卷扬对象”：`objects` 非空即 `RESULT_MATCH=1`，为空即 `RESULT_NO_RESULT=0`。逐对象 `valid/ice_ratio` 表示HSV计量能否使用；任一有效对象比例≥面积阈值才产生 `ALERT_WARN`。[汇总实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:281)
+`d6b63ba` 将 `result_code` 从“存在有效计量”改为“存在业务卷扬对象”：`objects` 非空即 `RESULT_MATCH=1`，为空即 `RESULT_NO_RESULT=0`。逐对象 `valid/ice_ratio` 表示HSV计量能否使用；任一有效对象比例≥面积阈值才产生 `ALERT_WARN`。[汇总实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)
 
 | 调用结果 | `snow_detections` | `objects` / `result_code` | 计量与报警 |
 | --- | --- | --- | --- |
@@ -591,19 +591,19 @@ HSV比例的分母包含框内支架和背景，是框内颜色粗估，不是�
 | 成功，任一有效对象达到面积阈值 | 按候选规则保留 | 1–2个 / 1 | 本帧报警 |
 | API返回错误 | 清空 | 清空 / 0 | 报警和掩码清空；相机号/部分耗时字段不保证全为0 |
 
-宿主先检查 `detect()` 返回值；成功后，影子用途可直接读取候选列表，不以 `result_code` 为读取门槛。业务用途检查 `objects` 和每项 `valid`，不能从MATCH推断比例有效、检测到冰雪或已经报警。列表中的confidence仍是卷扬模型置信度，正式YOLOX路径为objectness×class概率，不是HSV比例。[客户字段](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h:41)
+宿主先检查 `detect()` 返回值；成功后，影子用途可直接读取候选列表，不以 `result_code` 为读取门槛。业务用途检查 `objects` 和每项 `valid`，不能从MATCH推断比例有效、检测到冰雪或已经报警。列表中的confidence仍是卷扬模型置信度，正式YOLOX路径为objectness×class概率，不是HSV比例。[客户字段](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h)
 
 默认面积阈值：客户 DetectConfig 和冰雪 YAML 为.5；原公共 TaskConfig 仍为.3，直接构造时须明确设置。阈值比较包含等于，面积阈值为0时有效的零比例也可报警。
 
-通用 `Result.targets` 仍被冰雪插件清空；`ice_ratio` 仅在业务对象恰有一个且有效时有值，多对象、无框或无效均为-1。逐对象编号仅是本帧排序，不是跟踪ID。`kIceUnobservable=0x0008C001` 通常折算为对象无效，不一定作为API错误返回。[通用适配及清理](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:290)
+通用 `Result.targets` 仍被冰雪插件清空；`ice_ratio` 仅在业务对象恰有一个且有效时有值，多对象、无框或无效均为-1。逐对象编号仅是本帧排序，不是跟踪ID。`kIceUnobservable=0x0008C001` 通常折算为对象无效，不一定作为API错误返回。[通用适配及清理](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)
 
 当前仅提供卷扬模型，`snow_detections` 的最终冰雪模型目标语义仍待后续模型接入；这次暂代输出是明确的阶段契约，不能继续写成“始终为空”，也不能称其为冰雪模型检测结果。
 
 #### 5.10.3 文件配置与专用 API 的边界
 
-冰雪文件适配器补齐默认模型契约，并按 YAML 所在目录解析 Model_path。`VisionTask` 文件入口允许插件支持的 flat6/v8/YOLOX、RGB/BGR 和 HSV 私有参数；客户 `load_config()` 更窄，只接受单路 RKNN/YOLOX、单类 class0、RGB、letterbox=true，HSV 必须为默认 80/180。两种入口能力不能混用。[文件适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:27)、[客户加载器](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:162)
+冰雪文件适配器补齐默认模型契约，并按 YAML 所在目录解析 Model_path。`VisionTask` 文件入口允许插件支持的 flat6/v8/YOLOX、RGB/BGR 和 HSV 私有参数；客户 `load_config()` 更窄，只接受单路 RKNN/YOLOX、单类 class0、RGB、letterbox=true，HSV 必须为默认 80/180。两种入口能力不能混用。[文件适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)、[客户加载器](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)
 
-**文件加载成功不等于初始化可用。** `load_config()`负责解析、默认值、路径和客户入口限定，不调用插件的`validate_task()/configure()`。下表为2026-10-22在310010d共享库上的历史实测；最新两条提交保持这些校验规则，4e193f3增加了加载诊断日志，本次未重跑该探针：
+**文件加载成功不等于初始化可用。** `load_config()`负责解析、默认值、路径和客户入口限定，不调用插件的`validate_task()/configure()`。`Model_path` 和 `model` 是同一字段，重复出现即使值相同也拒绝；非法文件不提交输出配置。下表为2026-10-22在310010d共享库上的历史实测，不作为新提交的实测结果：
 
 | 配置值 | `load_config()` 返回值 | 后续仍需检查 |
 | --- | --- | --- |
@@ -611,7 +611,7 @@ HSV比例的分母包含框内支架和背景，是框内颜色粗估，不是�
 | `area_ratio=2` | 0 | 插件配置的面积阈值范围 |
 | `confidence_threshold=-1` | 0 | 插件配置的置信度范围 |
 
-模型路径归一化也不表示文件存在或模型已加载。宿主必须分别检查 `load_config()` 和 `initialize()` 的返回值。[加载实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:162)、[任务校验](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:189)
+模型路径归一化也不表示文件存在或模型已加载。宿主必须分别检查 `load_config()` 和 `initialize()` 的返回值。[加载实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)、[任务校验](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)
 
 冰雪热更新拒绝模型、类别、输入尺寸、颜色、letterbox 与通道改变；专用 `updateConfig(DetectConfig)` 只整体更新 confidence、NMS、面积阈值三个值，有限且在 [0,1] 才提交。初始化失败回滚资源；专用Detector遇到拒帧、推理/后处理错误及内存分配失败时清除本帧对象、掩码和报警，下一帧可恢复；不把不可观测当作 0%。
 
@@ -718,6 +718,8 @@ README 记录过约 53 ms CPU 预处理与约 3 ms RGA 预处理的历史结果�
 
 #### 6.5.1 ALOG与Logger默认桥
 
+[公共日志头](/home/tronlong/lyp/code/edgevision/include/evs/log.h)和[实现](/home/tronlong/lyp/code/edgevision/src/core/log.cpp)：`LogLevel` 为 Debug=0、Info=1、Notice=2、Warn=3、Error=4、Fatal=5、Off=6，运行时与编译时都保留大于等于阈值的记录。字符串 `trace` 按 debug 解析；C++ `LogLevel::Trace` 已删除。旧数字配置含义不同，例如旧 `0` 为 off，新 `0` 为 debug；新 off 用字符串 `off`。默认桥对 0–5 一一映射，非法级别回退 Info。宿主直接注册 ALOG 回调后的过滤与默认 Logger 桥的过滤应分开讨论，不能把 Logger 阈值当作所有回调的统一过滤。
+
 `310010d` 新增 C 日志回调头 `evs/alog.h`、转发头 `evs/alg_api.h`，实现位于核心库的 `src/core/algo.cpp`。`alg_init(cb)` 只注册日志回调并返回0，不初始化模型、Detector 或 VisionTask；没有新增独立日志库或 zlog 依赖。
 
 回调收到 `level/tag/file/line/msg`。默认模块名为 `algo`，可在首次 include 前定义 `ALG_MODULE` 修改。[公共声明](/home/tronlong/lyp/code/edgevision/include/evs/alog.h:26)、[实现](/home/tronlong/lyp/code/edgevision/src/core/algo.cpp:12)
@@ -733,17 +735,19 @@ flowchart LR
     B -->|空| N[不格式化 / 不调用回调]
 ```
 
-**路由与过滤**：Logger 首次构造时安装默认桥，已有宿主回调时不覆盖。纯 ALOG 不会主动创建 Logger，未注册回调时静默。宿主通过 `alg_init(cb)` 替换默认桥后，EVS 和 ALOG 直接进入宿主同步回调，**Logger 运行级别、`EVS_LOG_FILE`、sink 和 ring 不再控制这条链路**。EVS 仍受编译宏 `EVS_LOG_LEVEL` 裁剪，ALOG 宏不受该宏控制。[宏及桥](/home/tronlong/lyp/code/edgevision/include/evs/log.h:114)、[惰性默认注册](/home/tronlong/lyp/code/edgevision/src/core/log.cpp:96)
+**路由与过滤**：Logger 首次构造时安装默认桥，已有宿主回调时不覆盖。纯 ALOG 不会主动创建 Logger，未注册回调时静默。宿主通过 `alg_init(cb)` 替换默认桥后，EVS 和 ALOG 直接进入宿主同步回调，**Logger 运行级别、`EVS_LOG_FILE`、sink 和 ring 不再控制这条链路**。EVS 仍受编译宏 `EVS_LOG_LEVEL` 裁剪，ALOG 宏不受该宏控制。[宏及桥](/home/tronlong/lyp/code/edgevision/include/evs/log.h)、[惰性默认注册](/home/tronlong/lyp/code/edgevision/src/core/log.cpp)
 
 | 输入 | 默认桥转为Logger级别 |
 | --- | --- |
-| EVS_LOGE；ALOG ERROR/FATAL | Error |
+| EVS_LOGE；ALOG ERROR | Error |
+| ALOG FATAL | Fatal |
 | EVS_LOGW；ALOG WARN | Warn |
-| EVS_LOGI；ALOG INFO/NOTICE | Info |
+| EVS_LOGI；ALOG INFO | Info |
+| ALOG NOTICE | Notice |
 | EVS_LOGD；ALOG DEBUG | Debug |
 | EVS_LOGT | Debug，Trace信息在宏映射时丢失 |
 
-ALOG 等级为 DEBUG=0、INFO=1、NOTICE=2、WARN=3、ERROR=4、FATAL=5，与 Logger 的数字方向不同。FATAL 只传严重度，不会自动终止进程。Logger 运行级别为 Debug 时，也会接收编译保留的 `EVS_LOGT`；直接 `Logger::write(Trace)` 才保留原 Trace 级别。[级别映射](/home/tronlong/lyp/code/edgevision/src/core/log.cpp:14)
+ALOG 与 Logger 的 DEBUG 至 FATAL 数值和方向一致。FATAL 只传严重度，不会自动终止进程。`EVS_LOGT` 按 Debug 处理；`LogLevel::Trace` 已移除。[级别映射](/home/tronlong/lyp/code/edgevision/src/core/log.cpp)
 
 **默认输出策略**：默认桥和直接 Logger 调用仍支持运行级别、默认256条环形日志、宿主 sink 和追加文件。`set_file()` 以 `fopen("a")` 打开并逐条 `fflush`，不创建目录、不按天命名或滚动。有文件时与自定义 sink 同时输出；两者都没有时才写 stderr。
 
@@ -755,7 +759,7 @@ ALOG 等级为 DEBUG=0、INFO=1、NOTICE=2、WARN=3、ERROR=4、FATAL=5，与 Lo
 
 Logger 的 sink 在锁外调用，解除 sink 不等待已经复制的旧回调完成。应先停止并等待日志生产者，再解除回调和销毁借用对象；切换或关闭文件句柄也须避开并发写入。
 
-**异常边界**：原 `Logger::writev()` 的 catch 仍保护默认桥后的格式化、ring 和 sink，不保护新宿主回调。`alg_log_emit()` 不捕获异常；宿主回调抛出时，异常会逃出 EVS 宏，可能在配置已经交换后中断更新调用。release 和析构路径也记录日志，异常逃出析构可能触发 `terminate`。宿主回调必须自行隔离异常，并避免递归产生同一路日志。[回调调用](/home/tronlong/lyp/code/edgevision/src/core/algo.cpp:32)、[Logger保护](/home/tronlong/lyp/code/edgevision/src/core/log.cpp:205)
+**异常边界**：原 `Logger::writev()` 的 catch 仍保护默认桥后的格式化、ring 和 sink，不保护新宿主回调。`alg_log_emit()` 不捕获异常；宿主回调抛出时，异常会逃出 EVS 宏，可能在配置已经交换后中断更新调用。release 和析构路径也记录日志，异常逃出析构可能触发 `terminate`。宿主回调必须自行隔离异常，并避免递归产生同一路日志。[回调调用](/home/tronlong/lyp/code/edgevision/src/core/algo.cpp:32)、[Logger保护](/home/tronlong/lyp/code/edgevision/src/core/log.cpp)
 
 **演示范围**：新增 `evs_host_verify` 和 `evs_host_log_async` 是 CTest 打印演示，没有输出断言，也没有执行 VisionTask。异步示例的队列上限为1024项，满时丢最旧项，后台空队列时反复 yield；实际只向 stderr 输出 `[zlog:...]` 文本。DOCX 中的真实 zlog、`/userdata/log` 按天滚动和 examples 路径属于宿主方案，仓库没有实现或安装这些能力。[异步示例](/home/tronlong/lyp/code/edgevision/tests/host_main.cpp:17)、[同步演示](/home/tronlong/lyp/code/edgevision/tests/host_verify.cpp:15)
 
@@ -763,7 +767,7 @@ Logger 的 sink 在锁外调用，解除 sink 不等待已经复制的旧回调�
 
 记录 pre/infer/decode/total 的 last/avg/min/max，以及告警、错误和超预算数。total p95 使用最多 200 个近期样本，按实现条件更新；不是所有阶段都有独立 p95 计算。
 
-统计存在阶段边界：插件decide失败时在dbg.note之前直接返回，例如冰雪NMS后>2个候选不会增加核心frames/error计数，也不会执行该次预算统计/取证。decode计时含解码、坐标和地面换算，截止插件调用前，不含HSV；成功路径total才包含插件计量。不能以核心error计数代表全部失败调用数。[统计提交位置](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:381)
+统计存在阶段边界：插件decide失败时在dbg.note之前直接返回，例如冰雪NMS后>2个候选不会增加核心frames/error计数，也不会执行该次预算统计/取证。decode计时含解码、坐标和地面换算，截止插件调用前，不含HSV；成功路径total才包含插件计量。不能以核心error计数代表全部失败调用数。[统计提交位置](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)
 
 调试关闭时不缓存最后输入，也不自动取证，但基础统计仍执行，不能将文档的“零额外开销”理解成完全无操作。[统计](/home/tronlong/lyp/code/edgevision/src/core/debug.cpp:135)。
 
@@ -832,77 +836,35 @@ EVS_LOG_LEVEL编译宏与同名环境变量是两个入口，CMake没有同名�
 - 新增日志DOCX是宿主方案：examples/async_demo、alog.c、真实zlog按天滚动在当前仓库未实现；实际示例位于tests，输出stderr。上游docs/api新增段有重复代码围栏，README说明插断环境表，本报告按源码整理。
 - `docs/` 为集成说明；其中旧阶段信息与当前实现不一致时，以源码和测试为准，不能以说明文字代替调用链核验。
 
-### 6.7 新增冰雪 CLI 与 Qt Quick 宿主
+### 6.7 冰雪 demo 与 Qt Quick 宿主
 
-| 工具 | 输入与输出 | 宿主职责 |
-| --- | --- | --- |
-| `ice_replay` | P6/255 PPM；支持 sequence JSON；JSON、叠加 PPM、逐对象 surface/snow PGM | 在 tools 层演示工况门控，不提供模型回退 |
-| `winch_ice_demo` | GStreamer NV12→OpenCV RGB→Detector；终端结果及文件，没有窗口 | 默认每帧；可选互斥的模拟工况/动态 context JSON |
-| `winch_ice_ui` | GStreamer RGB→Detector→Qt Quick；同帧画面、状态和快照 | 单实例单通道，停止完成后切换；与旧框共享内存 UI 独立 |
+唯一可执行程序为 `winch_ice_demo`，通过 `image`、`camera` 和 `ui` 子命令选择模式。图片模式读取 P6 PPM；相机模式采集并转换为 RGB；UI 模式负责单通道画面、结果和快照。三种模式都使用同一个 Detector 接口，模型及工况由宿主配置。
 
-CLI 门控要求工况有效、角度恰为 0、working=1，图像/工况各自及相互时差≤500ms。它只在宿主示例中使用，Detector 本身没有该规则。相机 CLI 默认不门控；图片回放使用默认有效作业工况或 sequence 提供值。[门控](/home/tronlong/lyp/code/edgevision/tools/ice_replay/host_gate.h:33)、[相机 CLI](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/main.cpp:115)
-
-**通道差异与现存缺口**：相机 CLI 复用旧 `cap::select_entry()`；目标 channel 缺失时会回退首个启用项/首项，匹配到 disabled 项也可能直接使用，main 未再次核对选中项 channel/enable。存在采错设备但标注任务通道的代码路径，本次未上机复现。UI 使用独立严格解析器，不存在该回退。CLI 的旧 capture 管线也未实际消费传入宽高/FPS，不能将 UI 的 caps 保证推广到 CLI。[选择逻辑](/home/tronlong/lyp/code/edgevision/tools/v4l2_detect/capture.cpp:235)、[CLI 调用](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/main.cpp:58)
-
-#### 6.7.1 UI 数据同步与交互
-
-UI 严格按 camera JSON 的 channel 字段选路，不按数组下标；不存在、禁用、重复或字段非法均报错。默认通道 0，每次开始重新读取两份配置，以选定相机号覆盖算法配置后创建新 Detector。运行/停止中禁止切换，停止完成后循环已启用通道。[配置校验](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.cpp:42)、[会话启动](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ice_controller.cpp:157)
-
-JSON校验覆盖全部条目：channel整数0–254且唯一，device为绝对路径且不含NUL，enable为布尔，width/height各2–16384且总像素≤1亿，framerate整数1–240；即使未被选中的条目非法也会使配置加载失败。算法输入宽高是模型张量尺寸，相机JSON宽高是请求采集尺寸，二者不能混填。
-
-采集与检测各一后台线程，输入和完成输出均为单槽 LatestMailbox，允许覆盖旧帧；GUI 约 33ms 轮询完成包。Observation 绑定同一张 RGB 副本、结果、session generation、递增序号、channel、单调时钟和耗时；GUI 拒绝旧会话/倒序包。界面显示的是已完成检测的那帧，不承诺逐采集帧显示。[线程与会话](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ice_controller.cpp:12)、[Observation](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.h:30)
-
-UI 管线明确请求 raw 宽高/FPS，经 videoconvert 到 RGB appsink（drop、单缓冲），按协商尺寸、GstVideoFrame 的 offset/stride 逐行复制；尚未实现 MJPEG/H.264 解码支路。
-
-`capturedMs` 在取出并映射样本时读取主机单调时钟，未采用相机曝光时间或 GStreamer PTS，因此不能据此保证传感器与 PLC 的物理同步。
-
-叠图按原图等比缩放及偏移；有效比例达阈值红框，否则绿框，无效黄虚线/N/A，无对象 NO RESULT；绿色仅表示当前估计低于阈值。[采集](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/camera_source.cpp:16)、[叠加](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.cpp:104)
-
-#### 6.7.2 错误、停止及快照
-
-首帧等待 8 秒，后续无采集 3 秒以及 GStreamer ERROR/EOS 会结束会话并清图；显示包按采集时间超过 3 秒也失效。detect API 错误作为当帧结果显示，后续帧可恢复，但会话累计错误影响退出码；没有自动重连。
-
-停止请求通过原子标志及 mailbox close 唤醒，GUI 等线程结束后 join；退出按钮、窗口关闭与 SIGINT/SIGTERM/SIGHUP 走同一路径。同步 NPU 推理没有硬取消，不能保证超时参数即刻退出。[停止与过期](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ice_controller.cpp:241)
-
-快照从同一个 Observation 保存原图 PNG、叠图 PNG 和结果 JSON，包含会话/帧/通道身份、阈值和有效性；无效比例写 null。每文件 QSaveFile 原子提交，JSON 最后写，三文件整体不是事务。压缩和保存仍在 GUI 线程，慢盘可能影响响应。
-
-`--frames` 计完成检测次数；`--snapshot-on-finish` 对正常帧数完成保存末帧，`--quit-after-ms` 属主动停止，不触发该末帧自动保存。[快照](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.cpp:199)、[完成处理](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ice_controller.cpp:305)
-
-UI 尚无多路同时显示、自动重连、跟踪、库内告警保持、PLC 联锁及在线阈值编辑；Qt 只属于宿主，核心与插件不依赖 Qt。
-
-#### 6.7.3 CLI、UI参数与输出
-
-依赖、模型及有效目标运行环境齐备后，可按下面模板使用；本次没有在主机上执行成功模型推理：
+#### 6.7.1 模式与构建条件
 
 ```bash
-# 图片回放只读P6 PPM；sequence中的image可相对sequence文件目录。
-./ice_replay configs/winch_ice.yaml input.ppm /tmp/ice_image/run
-./ice_replay configs/winch_ice.yaml input.ppm /tmp/ice_sequence/run \
-  --sequence sequence.json
-# 相机CLI不创建窗口，默认逐帧检测；显式channel必须与任务一致。
-./winch_ice_demo --task configs/winch_ice.yaml --device /dev/video0 \
-  --frames 100 --out /tmp/ice_camera/run
+winch_ice_demo image --task configs/winch_ice.yaml --input input.ppm --out /tmp/ice_image/run
+winch_ice_demo camera --task configs/winch_ice.yaml --device /dev/video0 --frames 100 --out /tmp/ice_camera/run
+winch_ice_demo ui --task configs/winch_ice.yaml --config configs/camera_config.json --channel 0
 ```
 
-`d6b63ba` 为两个CLI共用的JSON增加完整 `snow_detections` 数组及 `detections_target="winch"`、`detections_stage="pre_confidence_pre_nms"`，每项包含class_id、confidence及原图像素框。候选数组不受两个业务对象限制；**叠图仍只画objects**。底部标签改为：无业务对象 `NO WINCH`；有对象但计量均无效 `MEASUREMENT N/A`；有有效计量时按报警状态显示 `ALARM/NO ALARM`。[序列化](/home/tronlong/lyp/code/edgevision/tools/ice_replay/replay_io.h:78)、[叠图状态](/home/tronlong/lyp/code/edgevision/tools/ice_replay/replay_io.h:197)
+图片模式需要 OpenCV；相机模式另需 Linux、启用 GStreamer 及开发包；UI 需要 Linux、共享库、OpenCV、Qt 和 GStreamer。`EVS_BUILD_TOOLS=ON` 且 OpenCV 开启时构建 demo；显式开启 `EVS_BUILD_ICE_UI` 即使 TOOLS=OFF 也构建。`EVS_WITH_GSTREAMER=OFF` 关闭相机 CLI，不取消 UI 的 GStreamer 依赖。带 UI 的程序运行任何模式都需要 Qt 运行库，图片和相机模式不初始化 Qt 平台。安装前缀不会自动清理旧版本程序。
 
-Qt宿主在d6b63ba未改，427a3a6只同步公共枚举引用及相应测试：界面仍按objects/valid区分无卷扬、N/A、部分无效和报警，快照JSON**未导出snow_detections及上述target/stage标识**。不能把CLI候选输出能力泛化到Qt导出。[Qt状态](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.cpp:102)、[Qt序列化](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.cpp:133)
+图片支持序列和宿主工况示例；相机默认逐帧检测，可选模拟工况或外部工况 JSON，两者互斥。门控属于宿主，不是 Detector 规则。CLI JSON 包含临时卷扬候选；UI 事件和快照格式与 CLI 不同。详细参数、输出及部署见[统一 demo 说明](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/README.md)。本次未运行 demo 或设备验证；旧 UI 的板测记录见[历史板测](evs_ice_ui/evs_ice_ui_实现与板端验证.md)。
 
-两个CLI退出码：0表示本次没有API错误（允许门控全部跳过、无框或无有效对象），1表示至少一次detect返回错误，2表示配置/初始化/输入输出等异常。结果JSON包含宿主门控原因及status；仅真正调用detect且status=0才写原图/叠图/掩码。重复output_stem会先清除同前缀旧图和对象掩码，避免旧文件冒充当帧。单对象兼容短文件名，多个对象逐个编号；掩码为原图尺寸，按timestamp_ms核对。[回放退出](/home/tronlong/lyp/code/edgevision/tools/ice_replay/main.cpp:75)、[产物规则](/home/tronlong/lyp/code/edgevision/tools/ice_replay/replay_io.h:125)
+#### 6.7.2 相机选路与 UI 帧流
 
-| UI参数 | 实际含义 |
-| --- | --- |
-| `--task` / `--config` | 直接启动二进制时必填；安装脚本提供默认YAML/JSON |
-| `--channel N` | 默认0，严格选JSON channel；覆盖新Detector绑定通道 |
-| `--no-autostart` | 等待点击开始 |
-| `--frames N` | 默认0无限运行；N为完成detect次数，达到后停止并退出 |
-| `--quit-after-ms N` | 默认0；限时请求正常停止，同步SDK未返回时不能硬取消 |
-| `--snapshot-dir` / `--snapshot-on-finish` | 快照目录及正常帧数完成时保存末帧；无可保存帧时失败 |
-| `--log-json` | 输出逐次detection及GUI消费display记录；GUI消费记录不等于屏幕物理刷新 |
+相机 CLI 使用 `cap::select_entry()`：找不到指定 channel 时会回退首个启用项，全部禁用时还可能回退首项；匹配到的条目也不检查 enable。CLI 随后核对的是请求的 channel 与任务配置，并未核对选中条目的 channel，可能采集错误设备。UI 的 `selectCamera()` 则拒绝缺失或禁用通道；两者不能按同一选路保证使用。上述为源码确认，未进行错误设备的实机复现。[CLI 选路](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/camera_mode.cpp)、[回退实现](/home/tronlong/lyp/code/edgevision/tools/v4l2_detect/capture.cpp)、[UI 选路](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.cpp)
 
-安装脚本还支持EVS_ICE_TASK、EVS_ICE_CAMERAS、EVS_ICE_SNAPSHOTS覆盖默认路径，默认QT_QUICK_BACKEND=software；桌面会话变量由调用环境提供。[参数](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/main.cpp:56)、[脚本](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/run_winch_ice_ui.sh:4)
+UI 会检查全部相机条目：channel 为 0–254 且唯一，device 为不含 NUL 的绝对路径，enable 为布尔值，宽高各为 2–16384、总像素不超过一亿，帧率为 1–240。相机配置中的宽高是采集请求，算法 YAML 中的宽高是模型输入尺寸。UI 管线请求 raw 视频并转换为 RGB，复制时使用实际协商尺寸及帧的偏移和行跨度；当前没有 MJPEG/H.264 解码支路。[配置和打包](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.cpp)、[采集管线](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/camera_source.cpp)
 
----
+UI 将采集和检测放在两个线程，输入帧与完成结果分别使用单槽邮箱；慢处理或慢显示会覆盖未消费数据。检测结果与同帧图像、会话代次和帧序号一起交给界面，界面拒绝旧会话和倒序结果。采集首帧超时为 8 秒，之后无新帧为 3 秒；显示结果超过 3 秒则清除。单帧检测错误可以显示并允许后续帧恢复，但会影响会话退出状态；停止时等待工作线程结束，无法硬取消正在运行的同步推理。[会话实现](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ice_controller.cpp)
+
+#### 6.7.3 输出、快照和退出
+
+CLI 的 JSON 包含业务筛选前的临时候选和业务对象；UI 的事件及快照 JSON 输出业务对象，不包含候选列表。UI 快照的原图、叠图、JSON 来自同一 Observation，文件分别提交，不保证三文件整体原子性。主机单调时钟在样本映射时记录，不能作为相机曝光时间与 PLC 同步的证据。[CLI 输出](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/replay_io.h)、[UI 输出](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.cpp)
+
+CLI 的状态 JSON 包含 `api_called`、`host_reason` 和接口返回码；正常完成且没有调用错误返回 0，检测调用失败返回 1，参数、初始化或采集等异常返回 2。门控跳过和无业务对象可能正常返回，调用方仍需查看 JSON。图像和掩码只在实际调用成功时输出，复用前缀会清理旧图和掩码。UI 的 `--frames` 计完成的检测次数；`--snapshot-on-finish` 在正常完成时保存末帧，主动停止不触发该保存。快照编码和写盘在 GUI 线程，慢盘可能影响响应。[导出](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/replay_io.h)、[UI 控制器](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ice_controller.cpp)
 
 ## 七、关键数据流分析
 
@@ -910,13 +872,13 @@ Qt宿主在d6b63ba未改，427a3a6只同步公共枚举引用及相应测试：�
 
 ![图 4：初始化时序与失败回滚][evs-figure-04]
 
-模型加载并不是每帧动作；插件和 mapper 也在这里确定。运行期写了新文件并不会自动触发更新。[initialize()](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:101)。
+模型加载并不是每帧动作；插件和 mapper 也在这里确定。运行期写了新文件并不会自动触发更新。[initialize()](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)。
 
 ### 7.2 CPU 单帧检测主链
 
 ![图 5：CPU 单帧检测流程][evs-figure-05]
 
-`camera_blind` 分支目前使用固定 false，占位分支不能视为已具备光学致盲检测。SDK 推理、预处理或插件错误也会沿返回值向上传播。[detect()](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:246)、[finishDetect()](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:327)。
+`camera_blind` 分支目前使用固定 false，占位分支不能视为已具备光学致盲检测。SDK 推理、预处理或插件错误也会沿返回值向上传播。[detect()](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)、[finishDetect()](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)。
 
 ### 7.3 人员告警决策
 
@@ -930,7 +892,7 @@ Qt宿主在d6b63ba未改，427a3a6只同步公共枚举引用及相应测试：�
 
 最新帧策略降低积压延迟，但允许丢帧。推理速度低于相机帧率时，连续帧规则的实际时间跨度随处理帧率变化，不能简单以相机标称 FPS 换算。
 
-`preprocess_ms` 由宿主传入统计；Prepared 路径仍要求原图尺寸、相机号和非空原始帧指针，以便公共校验及需要原图的功能继续工作。[Prepared 校验](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:285)。
+`preprocess_ms` 由宿主传入统计；Prepared 路径仍要求原图尺寸、相机号和非空原始帧指针，以便公共校验及需要原图的功能继续工作。[Prepared 校验](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)。
 
 ### 7.5 离线评测链路
 
@@ -940,7 +902,19 @@ Qt宿主在d6b63ba未改，427a3a6只同步公共枚举引用及相应测试：�
 
 ### 7.6 热更新的提交顺序
 
-![图 9：配置热更新与提交顺序][evs-figure-09]
+```mermaid
+flowchart TD
+    A[读取完整 YAML 或接收 TaskConfig] --> B[拒绝模型、后端、模块和解码契约变化]
+    B --> C[构建待提交的地面映射并调用可选 validate_task]
+    C --> D[准备下一配置、专属选项和调试状态]
+    D --> E[调用 configure_task 或 configure]
+    E -->|成功| F[交换提交配置、选项、调试及 mapper]
+    B -->|拒绝| X[返回错误]
+    C -->|失败| X
+    E -->|失败| X
+```
+
+冰雪插件在 `validate_task` 拒绝输入尺寸、颜色和 letterbox 的变更，在 `configure_task` 检查通道及阈值。普通配置拒绝保留原有效状态；不应把图概括为任意第三方插件的异常安全保证。
 
 前面失败时保留旧任务。成功时保留人员连续状态；人员/高度的相机与输入预处理配置仍不自动更新，冰雪明确拒绝这些变更。插件提交前先完成配置/debug/options分配，再以无异常swap生效；310010d新增宿主日志回调不受Logger的catch保护，提交后的日志仍要求回调不抛异常。该顺序解释了“配置更新成功，但输入尺寸仍旧”的实测结果。
 
@@ -954,14 +928,20 @@ flowchart TD
     D --> S[合法非零像素框 / 保序临时候选]
     D --> E[正分及业务阈值 / NMS / 最多两对象]
     E --> F[原图HSV / 逐对象valid和比例]
-    S --> G[本帧WinchSnowResult]
-    F --> G
-    G --> H[Observation绑定同帧RGB与结果]
+    S --> R{核心返回成功?}
+    F --> R
+    R -->|成功| G[复制插件专用报告]
+    R -->|失败| X[清候选、对象、报警和掩码]
+    G --> TIME[本次核心统计更新时补推理耗时]
+    X --> TIME
+    TIME --> H[Observation绑定同帧RGB与结果]
     H --> I[完成单槽mailbox / GUI校验session和sequence]
     I --> J[按objects叠图 / 状态 / 快照]
 ```
 
 图中候选分支与业务分支来自同一次推理；严重错误会清空整帧结果。输入图像在同步detect返回前有效，掩码诊断仅复制插件结果，没有人工框入口。Qt目前只导出业务对象，CLI另序列化完整候选；两者输出范围见6.7。LatestMailbox可以丢弃未消费帧，处理次数、采集次数与屏幕刷新次数应分别统计。
+
+Detector先检查就绪状态并适配图片，核心成功后才读取并复制插件报告；核心失败则直接清帧。报告复制还可能分配失败，此时外层异常处理同样清输出，已累计的插件日志窗口不会回滚。灰度扩展缓冲是Detector实例成员；RGB借用宿主存储，两者都要求同步调用期间输入有效。`release()`先撤销插件借用指针，再释放任务及灰度缓冲。完整函数分支见[冰雪专题第七章](evs_ice/evs_ice冰雪插件库分析报告.md#七关键数据流分析)。
 
 ---
 
@@ -969,25 +949,41 @@ flowchart TD
 
 ### 8.1 构建目标与链接关系
 
+独立 `test_ice_allocation.cpp` 的分配失败测试被整合到 [test_ice.cpp](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:378)；静态、动态冰雪测试使用该源码，实际运行范围还受编译选项控制。Python CLI 测试被移除，当前由冰雪测试程序的 `--cli` 模式启动 demo，检查错误输出、退出码和失败时不产生结果文件；仅当 demo 和冰雪测试目标存在时登记。不能因为文件删除就断定所有测试覆盖消失，也不能假设新测试与旧测试覆盖完全等价。
+
+旧冻结头与 v1 插件 fixture 已删除，当前集成测试不再验证旧二进制混用。历史通过结论仍限于历史提交及工具链；未执行新旧混用实验。
+
 核心与三组插件仍分别由 PIC 对象生成四份静态库和可选四份共享库。`evs_ice` 源集合新增计量及 API 适配；Linux 共享链接增加 `--no-undefined`，避免把未解析符号留给宿主。
 
-![图 10：CMake 构建目标与链接关系][evs-figure-10]
+```mermaid
+flowchart LR
+    C[核心对象 evs_objs] --> CS[libevs.a]
+    C --> CD[可选 libevs_core.so]
+    P[person / height / ice 对象] --> PS[各功能静态库]
+    P --> PD[可选各功能共享库]
+    PD --> CD
+    I[OpenCV 开启] --> D[统一 winch_ice_demo]
+    D --> M[image]
+    D --> G[依赖满足时 camera]
+    D --> U[UI 开关和依赖满足时 ui]
+    T[测试开关] --> R[核心、冰雪和插件回归]
+    D --> CLI[与冰雪测试共同存在时登记 CLI 测试]
+```
 
 | 目标 | 创建条件（常规测试/CLI 限顶层） | 作用 |
 | --- | --- | --- |
 | `evs_objs` / `evs` / `evs_shared` | 核心对象/静态始终，共享由 SHARED 控制 | `libevs.a` / `libevs_core.so.1` |
-| `evs_person` / `evs_height_limit` / `evs_ice` 及对象、共享目标 | 同上 | 三组规则；冰雪共享依赖 core 和 OpenCV |
+| `evs_person` / `evs_height_limit` / `evs_ice` 及对象、共享目标 | 同上 | 三组规则；冰雪共享库依赖 core，启用 OpenCV 时还依赖对应 OpenCV 库 |
 | `evs_tests` / `evs_ice_tests` | TESTS=ON | 核心及冰雪测试 |
 | `evs_host_verify` / `evs_host_log_async` | 顶层+TESTS，Threads必需；不受TOOLS控制 | 新增两个宿主日志演示CTest，无断言 |
-| `evs_plugin_integration_tests` | TESTS+SHARED+UNIX | 用 v1 头编译的旧插件 fixture 及独立新扩展插件 |
+| `evs_plugin_integration_tests` | TESTS+SHARED+UNIX | 当前插件集成测试，不验证旧版二进制混用 |
 | `evs_ice_dynamic_tests` | TESTS+SHARED | 动态 core+ice 路径 |
-| `evs_ice_allocation_tests` | TESTS+OpenCV | 分配失败、清理及配置事务 |
-| `ice_replay` | TOOLS+OpenCV | P6 回放；TESTS开启且有Python时登记CLI CTest |
-| `winch_ice_demo` | TOOLS+OpenCV+GStreamer+UNIX 非 Apple，pkg-config 依赖可用 | 缺 GStreamer 开发包时警告并省略 |
+| `winch_ice_demo` | OpenCV 且顶层 TOOLS=ON，或显式 UI=ON | 图片模式；相机和 UI 模式另需各自依赖，见 6.7 |
+| `evs_ice_cli` | 冰雪测试及 demo 目标存在 | 测试程序 `--cli` 启动 demo 检查失败路径，不需 Python |
+| `evs_ice_ui_tests` | UI=ON 且 TESTS=ON | Qt/GStreamer UI 支持层测试 |
 | `eval_offline` / `v4l2_detect` / `evs_task_cam` | TOOLS+LEGACY_TOOLS，再受原后端/平台/GStreamer 条件限制 | 旧工具默认不构建 |
-| `winch_ice_ui` / `evs_ice_ui_tests` | UI=ON，测试另需 TESTS | Linux、SHARED、OpenCV，Qt/GStreamer 为必需依赖 |
 
-静态 `evs_link_whole()` 保留四组归档，外部宿主可仅整库链接核心和需要的插件。动态纯 VisionTask 宿主仍须保留插件加载副作用，例如 `--no-as-needed -levs_ice --as-needed -levs_core`；新增 Detector 工具直接引用 ice API 符号，通常按 `-levs_ice -levs_core` 即可。[目标与链接](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:145)、[测试及工具](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:296)
+静态 `evs_link_whole()` 保留四组归档，外部宿主可仅整库链接核心和需要的插件。动态纯 VisionTask 宿主仍须保留插件加载副作用，例如 `--no-as-needed -levs_ice --as-needed -levs_core`；新增 Detector 工具直接引用 ice API 符号，通常按 `-levs_ice -levs_core` 即可。[目标与链接](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)、[测试及工具](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)
 
 ### 8.2 构建选项与依赖
 
@@ -1005,9 +1001,29 @@ flowchart TD
 | `RKNN_API_LIB` / `RKNN_API_INCLUDE_DIR` | 目标架构 runtime 和头文件；不可使用 x86 库替代 ARM 库 |
 | `EVS_WITH_RGA` | OFF；旧宿主工具硬件预处理，非冰雪算法依赖 |
 
-OpenCV 先 `find_package`，再回退查头及 core/imgproc 库；缺依赖明确配置失败。本次复用前版仅解包于/tmp的Ubuntu OpenCV4.6.0及运行依赖，复制到`/tmp/edgevision_audit_d6b63ba_20261022/deps`后显式指定路径；未安装或修改系统库。Qt/GStreamer 开发包在本次环境不可用，未新增 UI/真实采集构建通过结论。[OpenCV](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:171)、[UI](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/CMakeLists.txt:1)
+OpenCV 先 `find_package`，再回退查头及 core/imgproc 库；启用选项但缺依赖时配置失败。2026-10-22的 d6b63ba 构建曾在 `/tmp` 解包 OpenCV 4.6.0 及其依赖，不代表该目录现在仍存在或当前提交已经通过 OpenCV 构建。当前环境未通过 pkg-config 找到 Qt/GStreamer，未新增 UI/真实采集构建通过结论。[OpenCV](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)、[UI](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/CMakeLists.txt:1)
 
 ### 8.3 固定提交的本次构建验证
+
+#### 8.3.1 e3e86d9 验证（2026-10-28）
+
+2026-10-28 在当前干净源码树直接配置独立构建目录 `/tmp/edgevision_audit_e3e86d9_mock`，GNU C++ 13.3.0：
+
+```sh
+cmake -S /home/tronlong/lyp/code/edgevision -B /tmp/edgevision_audit_e3e86d9_mock -DEVS_BACKEND=mock -DEVS_WITH_GSTREAMER=OFF -DEVS_WITH_OPENCV=OFF
+cmake --build /tmp/edgevision_audit_e3e86d9_mock -j4
+ctest --test-dir /tmp/edgevision_audit_e3e86d9_mock --output-on-failure
+```
+
+配置和构建成功，CTest 6/6 通过。此构建不生成依赖 OpenCV 的 demo，也不能验证冰雪 HSV 处理或真实推理；测试数量不能与旧版本等同为同样覆盖。`pkg-config --modversion opencv4 gstreamer-1.0 Qt5Core` 未找到这三个包，但这只证明本次 pkg-config 路径未发现它们，不证明机器其他位置绝无依赖。
+
+相同配置另在 `/tmp/edgevision_e3e86d9_static` 以 `-DEVS_BUILD_SHARED=OFF` 全量构建，CTest 4/4 通过；该组合不包含动态插件集成与动态冰雪测试，不能把 4/4 与共享构建的 6/6 视作相同覆盖。
+
+对总体报告、两份冰雪分析及开发指南中包含头文件和 `main()` 的七段完整 C++ 示例，用当前头文件执行 `g++ -std=c++17 -I /home/tronlong/lyp/code/edgevision/include -fsyntax-only` 均通过；21段shell命令块通过 `bash -n`。此检查不包含部署命令执行、模型加载或图像运行。
+
+未运行 OpenCV 构建、demo/Qt/GStreamer、真实模型、交叉编译、设备测试或 ABI 混用检查；未逐个执行旧文档命令。本文不作为这些项目的通过记录。
+
+#### 8.3.2 d6b63ba 历史验证（2026-10-22）
 
 本节保留2026-10-22对d6b63ba的实际构建记录。2026-10-23只核对后续提交及公共类型语法，没有对427a3a6重跑以下构建；验证最新提交须另建快照与构建目录。
 
@@ -1025,7 +1041,7 @@ cmake --build /tmp/edgevision_audit_d6b63ba_20261022/build_mock -j4
 ctest --test-dir /tmp/edgevision_audit_d6b63ba_20261022/build_mock --output-on-failure -V
 ```
 
-| 本次实测配置 | 结果 | 证据边界 |
+| 历史实测配置 | 结果 | 证据边界 |
 | --- | --- | --- |
 | mock、OpenCV OFF、共享ON | 构建及CTest6/6；核心235、冰雪静/动各154，失败0 | 冰雪含零分几何与标记分派；两个host目标仍只是打印演示 |
 | mock、OpenCV ON、共享ON | 构建及CTest8/8；核心235、冰雪静/动各337、allocation75，失败0 | 含候选阈值/NMS隔离、零像素、清理恢复及像素回归；不含真实NPU |
@@ -1035,23 +1051,23 @@ ctest --test-dir /tmp/edgevision_audit_d6b63ba_20261022/build_mock --output-on-f
 
 235/154/337/75为各程序内部CHECK数，静态与动态用例有重复，不能与CTest个数相加。CTest仍为6/8/6，增加的是既有冰雪程序中的断言，不是新增CTest目标。与310010d相比，冰雪无OpenCV从95增至154，有OpenCV从225增至337；分配失败仍75，核心仍235。
 
-本轮新增覆盖包括：有/无标记插件的真实任务decoder分派、零分合法及不可表示几何、业务阈值0/1与NMS边界、候选保序/重复/低零分保留、零像素业务框、>2整帧清理及下一帧恢复。测试来源见[标记分派](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:112)、[候选边界](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:630)、[OOM清理](/home/tronlong/lyp/code/edgevision/tests/test_ice_allocation.cpp:118)。
+本轮新增覆盖包括：有/无标记插件的真实任务decoder分派、零分合法及不可表示几何、业务阈值0/1与NMS边界、候选保序/重复/低零分保留、零像素业务框、>2整帧清理及下一帧恢复。测试来源见[标记分派](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:112)、[候选边界](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:630)、OOM 清理的历史源码可用 `git show d6b63ba:tests/test_ice_allocation.cpp` 查看。
 
 原CLI CTest仍主要检查退休配置/缺模型失败。为补其新增字段断言，本次另构造低分、零分、重复且非左到右的三个候选、无业务对象，编译当前 `replay_io.h::json()` 后用Python解析：status/api_called、result_code与objects、target/stage、数量不受2限制、零分、顺序及重复共8项断言全部通过。它只验证序列化，不代表正式Detector实际模型推理通过，也不覆盖Qt导出。
 
-无OpenCV配置不证明冰雪像素识别可用；OpenCV回归通过不证明新RKNN模型有效。旧插件fixture同工具链兼容测试仍通过；真实模型、颜色/激活、8400行候选开销、相机/Qt与长期运行未重测。依赖及复现命令见12.5。
+上述无OpenCV配置不证明冰雪像素识别可用；历史OpenCV回归也不证明当前RKNN模型有效。旧插件fixture的通过只属于当时同工具链组合；该fixture现已删除。真实模型、颜色/激活、8400行候选开销、相机/Qt与长期运行仍需对应版本验证。依赖及复现命令见12.5。
 
 ### 8.4 保留的历史行为及链接验证
 
 2026-10-15（`b69bfdb`）的最小复现仍作为历史记录：人员任务输入宽64热改32返回0但仍为64；评测缺图导致总FN=1、逐图合计FN=2；无GT预测类被计入mAP；LogOnly也触发“仅告警”取证。本提交未修改后三条实现；输入热更新结论只适用于旧插件，冰雪新增严格拒绝，见5.2。
 
-2026-10-19（`137a845`）曾验证七种链接组合：核心单独/as-needed人员库不登记功能；显式保留人员、高度、冰雪、三组库分别得到掩码0x07/0x08/0x10/0x1F；核心+人员 whole-archive 为0x07。核心单独已有flat6解码，缺人员插件时人员初始化0x00041009。该记录只证明拆分链接边界，当时冰雪确实仍为骨架。本次仍通过新旧插件integration与动态冰雪CTest验证相关扩展，但未重跑全部七组合，不将其标成新实测。
+2026-10-19（`137a845`）曾验证七种链接组合：核心单独/as-needed人员库不登记功能；显式保留人员、高度、冰雪、三组库分别得到掩码0x07/0x08/0x10/0x1F；核心+人员 whole-archive 为0x07。核心单独已有flat6解码，缺人员插件时人员初始化0x00041009。该记录只证明当时的拆分链接边界；当前插件集成测试已移除旧插件 fixture，不验证旧二进制混用，七组合也未在新提交重跑。
 
-310010d的历史专项探针仍保留为前版证据：共享YOLOv8在ASan/UBSan下12项检查包含成功和缺陷反例，LSan因ptrace限制禁用；日志探针核验未注册时实参求值、Trace映射为Debug、宿主接管后绕过Logger Off/ring、1023字节截断、FATAL返回、清回调不恢复及异常传播，ALOG头以C11编译通过。本轮相关实现未改，未重复专项探针；其边界见5.6.3及6.5。
+310010d的历史专项探针仍保留为前版证据：共享YOLOv8在ASan/UBSan下12项检查包含成功和缺陷反例，LSan因ptrace限制禁用；日志探针核验了当时的回调及过滤边界。`4bd3235` 后 Logger 数值及过滤方向已改变，旧日志探针不能视作新版本通过；现行语义见6.5。
 
 ### 8.5 已修复项与剩余构建阻碍
 
-`b6c48a5`统一v4l2_detect和evs_task_cam后续zlib、GStreamer、RGA、DRM链接为PRIVATE关键字签名，与evs_link_whole一致。310010d固定快照开启旧工具、x86、关闭GStreamer的历史配置和生成均成功；旧报告所记416行签名冲突仅属5427d18历史，不能再列为现存故障。[修复后链接](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:426)
+`b6c48a5`统一v4l2_detect和evs_task_cam后续zlib、GStreamer、RGA、DRM链接为PRIVATE关键字签名，与evs_link_whole一致。310010d固定快照开启旧工具、x86、关闭GStreamer的历史配置和生成均成功；旧报告所记416行签名冲突仅属5427d18历史，不能再列为现存故障。[修复后链接](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)
 
 旧工具仍硬编码`/home/xp/.../libz.so`和GStreamer sysroot；本机该zlib路径不存在。默认关闭旧工具有助隔离这些外部依赖，完整迁移仍需目标平台的配套SDK路径。此前旧工具构建首先失败于受保护x86源，未走完全部链接，不能声称已证明所有其它链接问题。
 
@@ -1059,9 +1075,9 @@ ctest --test-dir /tmp/edgevision_audit_d6b63ba_20261022/build_mock --output-on-f
 
 ### 8.6 安装、交叉编译与交付
 
-既有GNUInstallDirs安装完整include、core+ice 静态库，以及共享开启时两份共享库和 SONAME 链接；存在的新增 CLI 也安装。**person/height 库不在 install 列表内**，需要手工打包；没有 CMake package/export。插件 RUNPATH 为 `$ORIGIN`；工具安装 RPATH 按 bin→实际 libdir 相对路径计算，支持 lib/lib64/多架构目录。运行依赖仍由部署环境提供。[安装规则](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:534)
+既有GNUInstallDirs安装完整include、core+ice 静态库，以及共享开启时两份共享库和 SONAME 链接；存在的新增 CLI 也安装。**person/height 库不在 install 列表内**，需要手工打包；没有 CMake package/export。插件 RUNPATH 为 `$ORIGIN`；工具安装 RPATH 按 bin→实际 libdir 相对路径计算，支持 lib/lib64/多架构目录。运行依赖仍由部署环境提供。[安装规则](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)
 
-UI 开启后再安装 UI、启动脚本、camera JSON 和 README。脚本从自身父目录推导前缀并默认 software Qt Quick；自定义多层 bindir 须另核对该假设。脚本不会部署后台服务或替宿主设置桌面凭据。
+UI 开启后统一 demo 包含 UI 模式，并安装启动脚本和 camera JSON；demo README 随目标安装。脚本从自身父目录推导前缀并默认 software Qt Quick；自定义多层 bindir 须另核对该假设。脚本不会部署后台服务或替宿主设置桌面凭据。
 
 `winch_model.rknn` 虽已入库，**cmake --install 不复制模型**。保留示例 `../winch_model.rknn` 时，手工放在 `<prefix>/share/edgevision/winch_model.rknn`；或修改 YAML 为真实绝对路径。冰雪文件 Model_path 按 YAML 目录解析，程序直接构造 ModelConfig 的相对路径仍按进程目录。
 
@@ -1137,7 +1153,7 @@ d6b63ba的`winch_ice.h`只改注释；427a3a6已进一步迁移公共类型：`E
 | `camera_blind` | 当前任务主链占位为 false |
 | `camera_channel` | 四字节打包相机号，未使用位置为 0xFF |
 
-例如 `pack_camera_channel(1,2,3)` 得到 `0xFF030201`。当前一次 detect 只填低字节的本帧相机号，不代表内部一次完成四图融合。[Target/Result](/home/tronlong/lyp/code/edgevision/include/evs/status.h:110)、[通道打包](/home/tronlong/lyp/code/edgevision/include/evs/status.h:99)。
+例如 `pack_camera_channel(1,2,3)` 得到 `0xFF030201`。当前一次 detect 只填低字节的本帧相机号，不代表内部一次完成四图融合。[Target/Result](/home/tronlong/lyp/code/edgevision/include/evs/status.h)、[通道打包](/home/tronlong/lyp/code/edgevision/include/evs/status.h)。
 
 地面字段使用米，而 UI 共享内存 `mappedY` 使用厘米。这个单位转换发生在宿主输出适配层，不能把共享内存结构直接当作 `Target` 二进制布局。
 
@@ -1151,7 +1167,7 @@ d6b63ba的`winch_ice.h`只改注释；427a3a6已进一步迁移公共类型：`E
 | --- | --- | --- |
 | `0x1001` | InvalidParameter | 非法图像尺寸、非法/重复地面相机配置 |
 | `0x1002` | NullPointer | 像素指针为空 |
-| `0x1003` | OutOfRange | 冰雪阈值越界或NMS后候选超过2个 |
+| `0x1003` | OutOfRange | 冰雪阈值越界或NMS后业务对象超过2个 |
 | `0x1004` | MemoryAllocation | 专用Detector捕获分配失败 |
 | `0x1005` | InvalidCameraIndex | 相机不在白名单 |
 | `0x1007` | NotInitialized | 未成功初始化 |
@@ -1165,11 +1181,19 @@ d6b63ba的`winch_ice.h`只改注释；427a3a6已进一步迁移公共类型：`E
 | `0x4001` | ConfigInvalid | 配置打不开、严格矩阵加载失败 |
 | `0x4002` | ConfigParse | 配置字段组合等解析错误 |
 
-例如载荷下方相机非法为 `0x00051005`。`with_module()` 保留已有模块号，不给成功值添加模块；私有错误范围由 `make_module_error()` 处理。[status.h](/home/tronlong/lyp/code/edgevision/include/evs/status.h:42)。
+例如载荷下方相机非法为 `0x00051005`。`with_module()` 保留已有模块号，不给成功值添加模块；私有错误范围由 `make_module_error()` 处理。[status.h](/home/tronlong/lyp/code/edgevision/include/evs/status.h)。
 
 底层 backend 与离线评测器返回码未必经过同一任务模块包装。`ModelRegistry::acquire()` 只返回指针，加载失败的细分原因主要留在日志中，上层常统一成模型加载失败。
 
 ### 9.6 冰雪专用接口的数据契约
+
+冰雪比例未知值为 [winch_ice.h](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h) 中的 `evs::winch_ice::kIceRatioUnknown`。`kIceUnobservable` 位于内部实现，转换为对象 `valid=false`，不作为常规宿主接口返回码。旧代码若引用 `status.h` 中原来的两个公共符号，需要调整。
+
+[Detector::detect()](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp) 失败时清空候选、对象和报警；未初始化或释放后的结果相机号为 `0xFFFFFFFF`，就绪实例失败保留配置相机号。若核心已更新本次帧统计，错误结果仍可能含本次推理耗时；异常收尾不保证填入耗时。
+
+RGB 紧凑输入直接借用；灰度扩展缓冲跨帧复用，`release()` 归还存储。两种输入均在读取像素前检查三通道字节数及容量上限；接口没有缓冲长度，实际存储仍由调用者保证。`Model_path` 和 `model` 归一为同一键，重复出现即使值相同也拒绝；失败不提交输出配置。模型尺寸和阈值的检查与错误码须按入口和执行顺序判断。[图像适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.h)、[配置实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)
+
+通用冰雪插件的后端、输出及色序支持范围比专用 `Detector` 和 `load_config` 的 RKNN、单类 YOLOX、RGB、letterbox 契约宽；不能把通用路径的支持范围当作专用接口可选项。
 
 `Detector::initialize/detect/updateConfig`及`load_config`返回`evs::ErrorCode`。`WinchSnowResult::result_code`使用`evs::ResultCode`（RESULT_NO_RESULT=0、RESULT_MATCH=1），`alert_level`使用`evs::AlertLevel`（ALERT_NONE=0、ALERT_WARN=1），两枚举底层均为int32_t；通用`AlarmState`的None/LogOnly/Alarm仍为0/1/2。`winch_ice.h`包含`status.h`，交付时须一并保留；只写`using namespace evs::winch_ice;`不能再引入这三个公共类型，应写完整`evs::`名称。枚举迁移没有改变冰雪MATCH的临时含义，仍须逐对象检查valid。
 
@@ -1193,7 +1217,7 @@ d6b63ba的`winch_ice.h`只改注释；427a3a6已进一步迁移公共类型：`E
 | `updateConfig()` | 整体替换置信度、NMS、面积阈值；非法更新保留旧值 |
 | 更换模型或相机 | 先 release，再 initialize |
 
-正式初始化要求模型路径非空、模型输入宽高各为 1–8192，三个阈值为有限的 [0,1]。单类 YOLOX 还须满足实际 RKNN 输入及 stride 网格约束。Generic VisionTask 的冰雪入口允许类别数 1–4096 及合法 class_id；客户 Detector 固定单类 class0。这些是后续检查条件，不能由 `load_config()` 成功推定已通过。[公共 API](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h:14)
+正式初始化要求模型路径非空、模型输入宽高各为 1–8192，三个阈值为有限的 [0,1]。单类 YOLOX 还须满足实际 RKNN 输入及 stride 网格约束。Generic VisionTask 的冰雪入口允许类别数 1–4096 及合法 class_id；客户 Detector 固定单类 class0。这些是后续检查条件，不能由 `load_config()` 成功推定已通过。[公共 API](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h)
 
 `inference_time_ms` 仅在核心 debug 帧计数变化时写入。插件失败时，即使已经推理，该字段也可能为 0。界面虽标 NPU，数值实际来自统一 infer 阶段，包含输入转换、SDK 调用和后端输出解析；含 HSV 的整次调用耗时另行统计，见 6.5.2。
 
@@ -1564,7 +1588,7 @@ cmake --install /tmp/edgevision_ice_ui --prefix /path/to/package
 /path/to/package/bin/run_winch_ice_ui.sh --channel 0
 ```
 
-这是目标依赖齐备后的使用流程，非本次主机执行通过的UI命令。安装不带模型；默认配置路径下应另放`share/edgevision/winch_model.rknn`。运行/停止中不可切换，停止完成后再选择已启用通道；无帧不保存快照。详细参数与实机限制见[UI README](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/README.md:1)。
+这是目标依赖齐备后的使用流程，非本次主机执行通过的UI命令。安装不带模型；默认配置路径下应另放`share/edgevision/winch_model.rknn`。运行/停止中不可切换，停止完成后再选择已启用通道；无帧不保存快照。详细参数与实机限制见[UI README](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/README.md:1)。
 
 ---
 
@@ -1572,7 +1596,7 @@ cmake --install /tmp/edgevision_ice_ui --prefix /path/to/package
 
 ### 12.1 技术特点
 
-统一同步任务链、四个算法替换点、模型共享与独立规则状态仍是主体；核心和三组插件可分别交付。5427d18通过独立功能配置登记与可选任务接口接入专用API，保持原TaskConfig/插件虚表；后续扩展共享v8解码、ALOG桥和旧工具链接修复。d6b63ba通过独立标记接收零阈值候选，分别输出临时卷扬候选及业务计量对象。4e193f3增加冰雪诊断和成功帧窗口，427a3a6统一公共返回类型并要求宿主更新命名空间引用；结果存在性、计量有效性与报警的契约保持。具体边界见5.10、6.5、9.1及9.6。
+统一同步任务链、四个算法替换点、模型共享与独立规则状态仍是主体；核心和三组插件可分别交付。冰雪通过独立标记接收零阈值候选，分别输出临时卷扬候选及业务计量对象；对象存在、计量有效性与报警分别判断。当前版本统一了 demo 入口及 Logger 等级，完善冰雪配置与错误清理，并复用灰度扩展缓冲；旧宿主应按新头文件、日志语义和工具命令迁移。具体边界见5.10、6.5、6.7、9.1及9.6。
 
 ### 12.2 已确认问题与影响
 
@@ -1606,13 +1630,32 @@ cmake --install /tmp/edgevision_ice_ui --prefix /path/to/package
 
 ### 12.4 本报告的验证边界
 
-2026-10-23增量仅核对`d6b63ba → 4e193f3 → 427a3a6`的15个变更文件、日志计数路径、公共类型及调用引用；完成新旧写法的C++17语法检查，见12.5.3。以下整组构建和候选JSON数据属于2026-10-22，未在最新提交上重跑。
+`e3e86d9` 在本机已完成无 OpenCV 的 mock 共享和静态构建及 CTest（6/6、4/4），见8.3；未验证 OpenCV、真实 RKNN、统一 demo、相机和 UI。2026-10-23类型语法检查属于 `427a3a6`，下述三组构建和候选 JSON 数据属于2026-10-22的 `d6b63ba`，不能视作新提交的实测。
 
 本轮对 `310010d → d6b63ba` 的13个变更文件逐项核查，包含模型二进制。重新提取快照，完成三组mock构建及CTest6/6、8/8、6/6；冰雪检查154/337、核心235、分配失败75，失败均为0。另以8项断言验证新CLI候选JSON，核对模型大小/哈希/元数据，并复查接口及错误清理边界。
 
 前版5427d18的57文件核验、310010d的解码/日志/旧工具验证、137a845七组合链接、b69bfdb行为复现及RK3588历史板测保留为各自基线证据。本次没有运行新模型的真实NPU、相机/Qt、交叉编译、RGA、精度或持续性能测试；尤其不能把旧模型的1000帧记录转用于新模型。未解密、修改或部署外部源码。
 
 ### 12.5 核验记录与复现归档
+
+当前核验区间为 `427a3a6..e3e86d9`，七个提交，`git diff --stat` 为55个文件、5349行增加及2432行删除，包含注释、排版、迁移和删除。按主题核对后，变化融入下列原章节：
+
+| 变更范围 | 核对内容与正文位置 |
+| --- | --- |
+| `include/evs/alog.h`、`log.h`、`src/core/log.cpp` | ALOG常量与Logger等级、默认桥、运行和编译过滤；6.5 |
+| `include/evs/status.h`、`winch_ice.h` | 公共类型、常量位置、输入所有权和异常契约；9.1、9.5、9.6 |
+| `src/tasks/winch_ice/`的API实现、插件实现/头和计量实现/头 | 配置别名、完整错误码、候选/业务分流、清帧、灰度缓冲和HSV计量；5.10、7.7、9.6。此目录实际变更的五个源码/头文件及待办说明均在本范围 |
+| `src/vision_task.cpp` | 热更新直接读取输入配置，先准备下一状态再提交；5.2、7.6 |
+| `CMakeLists.txt`、demo CMake | 统一目标、模式依赖、安装和测试登记；6.7、8.1、8.2、8.6 |
+| `tools/winch_ice_demo/`新增、迁移和改写文件 | main分派、图片/相机/UI模式、宿主门控、RGB采集、线程/会话、序列化、资源和脚本；6.7、7.7、11.7 |
+| 已删除的`tools/ice_replay/`、`tools/winch_ice_ui/`文件 | 旧命令和目录不再作为当前入口；第三章、6.7；历史板测保留原程序名 |
+| `include/evs/testing/ice_replay.h` | 公共诊断头移除，声明收至内部插件头；9.6及冰雪专题6.4 |
+| `tests/test_ice.cpp`、核心/host/插件集成测试、旧CLI/分配测试/辅助头和v1 fixture | 分配故障及CLI整合；旧ABI混用夹具删除，当前集成为当前头编译的基础与扩展插件；8.1、8.3、9.1 |
+| 源码仓库README、api/observability/winch_ice说明、冰雪待办、demo README | 对照实现核查接口与工具说明；相关事实融入上述章节，不把上游说明当作设备验收证据 |
+
+人员、高度、地面映射、后端实现、模型及 `TaskConfig/IFunctionPlugin/IFunctionTaskHooks` 在本区间无文件差异；保留其既有分析和限制，不据此推断公共日志或热更新对所有调用方完全无影响。高度限位专题另以 `feature/chs-apps` 的 `3dec8e4` 为基线，不能与本报告中的高度占位实现合并解释。
+
+当前实测除8.3的mock构建外，日志探针 `/tmp/evs_doc_log_probe.cpp` 连接本次共享核心，验证数字0–5解析、off/trace解析、WARN阈值过滤、FATAL默认桥映射及Off关闭，检查通过。它不测试宿主zlog、并发注册或日志性能。完整宿主示例语法、本地文件与章节链接、代码围栏另行检查；这些不代替硬件验收。
 
 关键结论及命令保存在本报告，不依赖额外validation目录。2026-10-22的源码、构建、日志和安装清单在 `/tmp/edgevision_audit_d6b63ba_20261022`，独立核验及JSON探针在 `/tmp/edgevision_d6b63ba_*`。2026-10-23增量未生成新的完整构建树，记录见12.5.3。临时文件可能被清理，关键语义和复现命令以正文为准；10张PNG仍内嵌。
 

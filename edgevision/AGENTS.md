@@ -1,14 +1,16 @@
 # EdgeVision 开发与协作指南
 
+> **源码基线（2026-10-28）**：`feature/split-core-plugin-libs` / `e3e86d9`。操作命令与接口按该版本理解；历史测试结果按原提交和日期解释。
+
 这份指南用于接手项目、定位改动和执行验证。先看下面的状态与阅读入口，再按任务查阅细节。
 
 **资料导航（2026-10-26整理）**：查找需求、技术报告、SDK或历史证据，先看[README](README.md)。技术分析位于 `docs/`，SDK交付位于 `releases/`，历史快照位于 `archives/`；本次仅整理文档目录，以下源码和测试基线保留原日期。
 
-**当前状态（2026-10-23，提交 `427a3a6`）**：冰雪仍用单类YOLOX定位＋HSV框内面积粗估；临时卷扬候选、业务对象存在性及valid契约沿用d6b63ba。
+**源码状态（2026-10-28，提交 `e3e86d9`）**：冰雪专用接口仍用单类YOLOX定位＋HSV框内面积粗估；临时卷扬候选、业务对象存在性及valid契约见增量记录。历史构建和设备记录按原提交保留。
 
-**最新接入变化**：4e193f3新增冰雪诊断日志与成功帧窗口；427a3a6统一公共类型为`evs::ErrorCode`、`evs::ResultCode`、`evs::AlertLevel`。宿主须更新类型引用，并配套保留`winch_ice.h`及`status.h`。详见[分析报告](docs/edgevision分析报告.md)6.5.4、9.1及9.6。
+**最新接入变化**：`e3e86d9` 合并冰雪 demo；`4bd3235` 调整 Logger 数值和过滤方向；`32268ce` 调整冰雪错误与配置校验。宿主还须注意 `kIceRatioUnknown` 的命名空间变化及 `kIceUnobservable` 不再为公共符号。详见[总体报告增量核验](docs/edgevision分析报告.md#96-冰雪专用接口的数据契约)。
 
-**验证范围**：本次完成源码差异和头文件语法检查，未重跑完整构建或板测。d6b63ba的mock CTest6/6、8/8、6/6及模型记录保留原基线，最新检查见[增量核验记录](docs/edgevision分析报告.md#1253-2026-10-23两条提交的增量核对)。
+**验证范围**：`e3e86d9` 已完成无 OpenCV、无 GStreamer 的 mock 构建：共享配置 CTest 6/6、纯静态配置 4/4；未验证真实模型、统一 demo、Qt 或板端。d6b63ba 的历史测试和模型记录不转作新版本结论，见[总体报告构建验证](docs/edgevision分析报告.md#83-固定提交的本次构建验证)。
 
 | 你要做什么 | 从这里开始 |
 | --- | --- |
@@ -21,14 +23,22 @@
 
 阅读约定：**已实测**指本次执行得到结果；**源码确认**指检查到实现但未执行对应硬件链路；**历史记录**来自仓库文档，需在目标设备复核；**待实现**指当前仍为占位逻辑。
 
+### 当前版本操作速查（e3e86d9）
+
+- 图片、相机和界面统一使用 `winch_ice_demo image`、`winch_ice_demo camera` 和 `winch_ice_demo ui`，具体参数见[源码 demo 说明](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/README.md)。旧 `ice_replay` 和 `winch_ice_ui` 不再生成。
+- `EVS_BUILD_TOOLS=ON` 加 OpenCV 构建 demo；显式 `EVS_BUILD_ICE_UI=ON` 即使 TOOLS=OFF 也可构建。相机 CLI 还需 Linux、启用 GStreamer 和开发包；UI 需 Linux、共享库、OpenCV、Qt 及 GStreamer。关闭 `EVS_WITH_GSTREAMER` 只关闭相机 CLI，UI 自身仍需 GStreamer。
+- `LogLevel` 现在为 Debug=0、Info=1、Notice=2、Warn=3、Error=4、Fatal=5、Off=6；过滤保留大于等于阈值的记录。字符串 `trace` 按 debug 处理，`LogLevel::Trace` 已删除。ALOG 宿主回调与默认 Logger 桥的过滤分别考虑。
+- `kIceRatioUnknown` 在 `evs::winch_ice`；`kIceUnobservable` 是内部状态。就绪 Detector 失败保留配置相机号，未初始化或释放后为 `0xFFFFFFFF`；核心本次更新统计时错误结果可能包含本次推理耗时。输入 RGB 借用，灰度扩展缓冲跨帧复用并在释放时归还。
+- 当前测试将分配失败检查整合进冰雪测试；旧冻结头和旧插件 fixture 已删除，不能把旧版本的混用结果视为本版验证。当前工具入口见3.3，基础验证使用4.1命令。
+
 ## 1. 路径、用途与事实基线
 
 - 本文件位于 `/home/tronlong/lyp/perCode/idevelop_md/edgevision/AGENTS.md`，是针对外部源码仓库生成的开发上下文。
 - 实际源码根目录：`/home/tronlong/lyp/code/edgevision`。当前目录用于资料管理，`archives/` 中的源码是历史快照；构建和源码 Git 操作应显式使用实际源码根目录。
 - 本文中的 `include/`、`src/`、`configs/`、`docs/` 等相对路径，除特别注明外，均相对于实际源码根目录。执行 Git、构建、搜索和运行命令时显式指定源码路径或先切换目录。
-- 初次检查日期：2026-10-15；本次更新日期：2026-10-23。分析提交为 `427a3a659603e78da43a4ba3f855667bd73ca99a`，直接父提交为 `4e193f3a1730ba3894a9ca7550e3f9106a7ac01a`，上一版文档基线为 `d6b63ba4e51cc4972c5d9f3fe76181a8908fa418`。实际历史链为 `5427d18 → b6c48a5 → cf3dd93 → 310010d → d6b63ba → 4e193f3 → 427a3a6`。核验分支为 `feature/split-core-plugin-libs`、HEAD为目标提交，外部工作区干净。
-- 2026-10-22曾通过 `git archive` 提取d6b63ba到 `/tmp/edgevision_audit_d6b63ba_20261022/source` 并独立构建。2026-10-23增量为15个文件、389行增加及89行删除；本次只读核对源码和公共类型语法，未生成新构建验收结论。证据及版本边界见[报告核验记录](docs/edgevision分析报告.md#125-核验记录与复现归档)。后续接手时重新核对分支、HEAD和工作区状态。
-- 这是当时源码的事实记录。以后修改前先检查 `git status --short` 和相关实现；源码变化后同步更新本文，不能把历史测试结果当作当前保证。
+- 初次检查日期：2026-10-15；当前核对日期：2026-10-28。源码提交为 `e3e86d96beb600aae7aee7cccb289cd543382ea6`，上一版基线为 `427a3a6`；两者之间七个提交、55个变更文件。检查时源码工作区干净，后续接手时重新核对分支、HEAD和状态。
+- 当前验证为无OpenCV、无GStreamer的mock共享和静态构建，CTest分别6/6、4/4；旧版OpenCV、设备及ABI混用记录见[总体报告8章](docs/edgevision分析报告.md#八编译构建体系)。
+- 修改前先检查 `git status --short` 和相关实现；源码变化后同步更新本文，不能把历史测试结果当作当前保证。
 - 本文件不会因放在文档目录而自动成为外部源码目录的祖先级指令文件；在这里接手项目时，应主动读取本文并核对目标仓库自己的适用指令。
 
 ## 2. 项目目标与职责边界
@@ -104,11 +114,10 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库，采用 CMake 构�
 | `tools/eval_offline/` | 离线评测 CLI、合成数据脚本与已入库 fixtures |
 | `tools/v4l2_detect/` | 采集验证 CLI、GStreamer/共享内存/MP4、RGA、检测框共享内存、启动脚本 |
 | `tools/task_cam/main.cpp` | 经 `VisionTask` 执行完整功能插件的旧板端示例 |
-| `tools/ice_replay/`、`tools/winch_ice_demo/` | P6回放、无窗口相机CLI和可选宿主工况门控 |
-| `tools/winch_ice_ui/` | 严格选路、同帧图像结果、单通道Qt Quick宿主 |
+| `tools/winch_ice_demo/` | 统一 image、camera、ui 入口；按依赖启用模式，含宿主工况门控和 Qt Quick 支持 |
 | `tools/linux_source/` | 宿主分工说明，当前只有 README，不是另一个可执行程序 |
 | `configs/` | 功能及评测 YAML、多摄像头 JSON |
-| `tests/` | 核心、冰雪、分配失败、旧插件兼容、CLI及host日志演示；UI目录另有支持层测试 |
+| `tests/` | 核心、冰雪（含分配失败及 CLI 检查）、插件集成和 host 日志演示；UI 支持测试位于 demo 目录。当前没有旧版插件二进制混用 fixture |
 | `eval_onnx_demo/` | bus.ppm 与模型自检标注；不等同于现场独立人工标注集 |
 | `yolov5s.onnx` | 已入库的约 29 MB 模型资产，避免无关替换与格式化 |
 | `cmake/aarch64-linux-gnu.toolchain.cmake` | 发行版 aarch64 GNU 工具链配置 |
@@ -129,21 +138,21 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库，采用 CMake 构�
 
 ## 4. 构建、链接与验证
 
-### 4.1 d6b63ba历史基础验证与复现
+### 4.1 当前基础验证与复现
 
-以下源码固定快照来自d6b63ba，C++17、GNU13.3.0；临时目录若被清理，按分析报告8.3先重新git archive提取。这些命令复现旧基线；验证427a3a6时应提取该提交并使用新的构建目录，本次未重跑。
+在独立构建目录执行，避免测试临时文件写入源码：
 
 ```bash
-cmake -S /tmp/edgevision_audit_d6b63ba_20261022/source \
-  -B /tmp/edgevision_audit_d6b63ba_20261022/build_mock \
-  -DEVS_BACKEND=mock -DEVS_WITH_GSTREAMER=OFF
-cmake --build /tmp/edgevision_audit_d6b63ba_20261022/build_mock -j4
-ctest --test-dir /tmp/edgevision_audit_d6b63ba_20261022/build_mock --output-on-failure -V
+cmake -S /home/tronlong/lyp/code/edgevision \
+  -B /tmp/edgevision_audit_e3e86d9_mock \
+  -DEVS_BACKEND=mock -DEVS_WITH_GSTREAMER=OFF -DEVS_WITH_OPENCV=OFF
+cmake --build /tmp/edgevision_audit_e3e86d9_mock -j4
+ctest --test-dir /tmp/edgevision_audit_e3e86d9_mock --output-on-failure
 ```
 
-2026-10-22的d6b63ba历史结果：无OpenCV共享CTest6/6，core235、ice静动各154；有OpenCV共享8/8，core235、ice静动各337、allocation75；有OpenCV纯静态6/6，失败均0。两个host日志CTest是打印演示，无行为断言。该轮新增候选分派、阈值隔离及清理回归，另以8项断言核验CLI候选JSON。v8/ALOG专项探针为310010d历史记录。OpenCV依赖仅解包到/tmp，完整命令见[报告核验记录](docs/edgevision分析报告.md#125-核验记录与复现归档)。正式冰雪必须OpenCV ON和RKNN，mock测试不证明真实模型/相机有效。
+GNU C++13.3.0下配置、构建及CTest6/6通过。另用新目录 `/tmp/edgevision_e3e86d9_static`、增加 `-DEVS_BUILD_SHARED=OFF`，全量构建及CTest4/4通过。共享构建包含动态冰雪与插件集成测试，纯静态没有这两个目标；两个host日志目标为打印演示。正式冰雪需要OpenCV及RKNN，此组合不证明像素计量或真实模型可用。
 
-测试从构建目录运行，避免相对路径临时文件写入源码。旧235是核心程序检查数，不能代替全部CTest结果；此次未重跑真实ORT/RKNN、交叉编译或设备UI。
+历史d6b63ba的OpenCV构建及模型记录见[总体报告8.3](docs/edgevision分析报告.md#83-固定提交的本次构建验证)。更换工具链、后端或提交时使用新的构建目录。
 
 ### 4.2 CMake 选项与目标
 
@@ -159,13 +168,13 @@ ctest --test-dir /tmp/edgevision_audit_d6b63ba_20261022/build_mock --output-on-f
 | `EVS_WITH_GSTREAMER` | ON；新CLI通过pkg-config，旧工具通过板端sysroot；UI独立要求GStreamer |
 | `GSTREAMER_SYSROOT` | 仅旧工具覆盖历史板端sysroot |
 | `EVS_WITH_OPENCV` | OFF；实际查找/链接core、imgproc，正式冰雪须ON |
-| `EVS_BUILD_TESTS`、`EVS_BUILD_TOOLS` | ON；常规测试、新冰雪CLI总开关 |
+| `EVS_BUILD_TESTS`、`EVS_BUILD_TOOLS` | ON；常规测试和统一 demo 开关，demo 还需 OpenCV |
 | `EVS_BUILD_LEGACY_TOOLS` | OFF；旧采集/评测工具显式启用 |
-| `EVS_BUILD_ICE_UI` | OFF；独立开关，要求Linux、共享库、OpenCV、Qt5≥5.12及GStreamer≥1.16 |
+| `EVS_BUILD_ICE_UI` | OFF；启用统一 demo 的 UI 模式，即使 TOOLS=OFF 也创建 demo；要求Linux、共享库、OpenCV、Qt5≥5.12及GStreamer≥1.16 |
 
 - `evs_objs` 是核心 PIC 对象库；`evs` 产出 `libevs.a`；`evs_shared` 产出 `libevs_core.so.1` 和链接名 `libevs_core.so`。核心不再包含功能规则实现。
 - `evs_add_plugin()` 为每组插件创建 `<name>_objs`、静态目标 `<name>` 和可选动态目标 `<name>_shared`。常规静态测试整库链接四份归档；新动态冰雪工具直接链接core+ice。
-- 常规测试/CLI仅在顶层且总开关开启时创建；新增host日志演示受EVS_BUILD_TESTS控制，异步示例另链Threads，不要求OpenCV；UI为独立子目录开关。旧工具另需LEGACY_TOOLS=ON。`eval_offline` 只在 x86/onnx/rknn 构建创建；`v4l2_detect` 还受非 Windows 条件限制；`evs_task_cam` 还需要 GStreamer 头文件检测成功。
+- 常规测试在顶层且测试开关开启时创建；host日志演示受EVS_BUILD_TESTS控制，异步示例另链Threads，不要求OpenCV。统一 demo 的构建条件见上表及当前版本速查。旧工具另需LEGACY_TOOLS=ON。`eval_offline` 只在 x86/onnx/rknn 构建创建；`v4l2_detect` 还受非 Windows 条件限制；`evs_task_cam` 还需要 GStreamer 头文件检测成功。
 - CMake 中的 `if(NOT WIN32)` 并非严格 Linux 检查；不要据此宣称采集工具支持 macOS。
 - 静态登记依赖完整保留目标文件。仓库内 `evs_link_whole(target)` 整库链接 `evs`、`evs_person`、`evs_height_limit`、`evs_ice` 四份归档；外部消费者可仅整库链接核心和所需插件。
 
@@ -486,16 +495,16 @@ int main() {
 
 ## 11. 已核实的现存问题与文档偏差
 
-当前源码基线为427a3a6；本次只读核对两条增量提交及类型语法，未修改源码或重跑完整构建/板测。完整证据与历史区分见[报告8、12章](docs/edgevision分析报告.md#八编译构建体系)。
+下列问题按当前源码及保留的历史证据理解；涉及设备的现象仍需在对应版本复核。完整证据与历史区分见[报告8、12章](docs/edgevision分析报告.md#八编译构建体系)。
 
 1. 旧工具链接签名已由b6c48a5修复，310010d历史核验中开启LEGACY_TOOLS、关闭GStreamer的x86配置通过；zlib和旧GStreamer历史绝对路径仍在，完整构建未通过。
 2. x86_backend.cpp及gen_selfcheck_dataset.py仍带E-SafeNet保护头；需授权正常明文来源，普通x86编译未通过。build_check.bat仍过时。
 3. README等旧工况、热更新、fixtures、mapper说明可能落后，按模块/路径核对；不能再沿用“冰雪骨架”“OpenCV只加宏”“没有install”的旧结论。
 4. 冰雪模型已入库但install不部署；人员/高度库也不在安装集合。纯VisionTask动态宿主仍防as-needed裁掉插件，Detector直接引用ice符号。
 5. 新Qt UI严格选通道，单路同帧显示；相机CLI复用旧selector，缺失channel会回退、禁用项可能仍使用，存在采错设备但标任务通道的路径。UI保证不能推广到CLI。
-6. 冰雪仍是HSV粗估，snow_detections现临时为卷扬候选，最终冰雪模型目标仍待实现；Qt导出不含候选。模型于d6b63ba替换，后两条提交未改模型；旧通道0 7/7、1000帧及旧源码包证据不能转用于新模型或最新提交，见报告5.6.4、8.7。本次未复核releases/交付包的后续板端记录。
+6. 冰雪仍是HSV粗估，snow_detections现临时为卷扬候选，最终冰雪模型目标仍待实现；Qt导出不含候选。模型于d6b63ba替换，至e3e86d9的后续提交未改该文件；旧通道0 7/7、1000帧及旧源码包证据不能转用于新模型或最新提交，见报告5.6.4、8.7。本次未复核releases/交付包的后续板端记录。
 7. 人员/高度输入热更新、评测异常图统计/mAP口径、旧共享内存首次创建等问题未由本提交修复。
-8. 新旧插件兼容只验证特定v1头及同工具链；模型共享不等于infer线程安全，仍无自动dlopen插件管理器。
+8. 旧插件兼容仅有特定v1头及同工具链的历史验证，当前已删除旧插件fixture；模型共享不等于infer线程安全，仍无自动dlopen插件管理器。
 9. cf3dd93标题提到冰雪split与直接框，实际只改共享helper；专用Detector不接此路径，输出仍为行矩阵，角色推断还存在合成反例。
 10. 新ALOG回调无同步注册/异常保护；宿主替换后默认Logger策略不再作用EVS链路。上游日志DOCX的examples/zlog方案尚未落地，docs/api双代码围栏及README表格插入也存在排版偏差。
 

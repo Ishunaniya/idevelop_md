@@ -1,11 +1,8 @@
 # evs_ice 冰雪插件库深度分析报告
 
-> 分析日期：2026 年 10 月 25 日。
-> 核验源码：`/home/tronlong/lyp/code/edgevision`；分支：`feature/split-core-plugin-libs`。
-> 分析提交：`427a3a659603e78da43a4ba3f855667bd73ca99a`，核对时源码工作区干净。
-> 本文保存于文档仓库 `idevelop_md/edgevision`，章节编排参照 `meari/mpc-base/mpc-base分析报告.md`，聚焦冰雪插件及其必需的核心库、宿主接入链路。
-> 证据分为“当前源码确认”“本次主机实测”“历史记录”。本次未连接 RK3588、运行真实模型或执行相机/UI 验收。
-> 调用链补充：第七章 7.5–7.11 按同一提交展开函数、库边界、数据传递、错误返回与释放顺序；本次补充为源码核对，没有新增板端验收结论。
+> 更新日期：2026-10-28；初次分析日期：2026-10-25。
+> 核验源码：`/home/tronlong/lyp/code/edgevision`；分支：`feature/split-core-plugin-libs`；提交：`e3e86d96beb600aae7aee7cccb289cd543382ea6`。
+> 本文按 mpc-base 分析报告的十二章结构组织；接口、调用链、demo与构建说明按当前源码解释，旧测试和板测按对应提交解释。无OpenCV mock共享/静态CTest分别6/6、4/4，未运行当前真实模型、相机和UI。
 
 冰雪插件的当前功能可以概括为：**输入一帧图像，用卷扬模型找出卷扬位置，再按每个卷扬矩形框统计 HSV 冰雪候选像素占比；任一有效对象达到阈值，即返回本帧报警。**当前还没有独立冰雪模型，也没有卷扬表面的精确分割。
 
@@ -97,7 +94,7 @@ flowchart TD
 
 摄像头生命周期、工况门控、报警保持、重试策略、PLC/MCU 通信及实际控制动作由宿主负责。库每次同步处理一张图，不自行创建业务检测线程，不因报警自动停止后续检测。
 
-依据：[客户接口](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h:67)、[插件主逻辑](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:312)。
+依据：[客户接口](/home/tronlong/lyp/code/edgevision/include/evs/winch_ice.h)、[插件主逻辑](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ### 1.3 分析范围
 
@@ -134,7 +131,7 @@ flowchart TD
 
 `EVS_WITH_OPENCV` 默认 OFF。库文件即使成功构建，也可能只是包含“不支持冰雪计量”的分支；不开 OpenCV 时，插件配置返回 `NotSupported`。
 
-依据：[构建选项](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:19)、[OpenCV 依赖](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:171)、[无 OpenCV 拒绝路径](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:253)。
+依据：[构建选项](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)、[OpenCV 依赖](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)、[无 OpenCV 拒绝路径](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ---
 
@@ -151,7 +148,6 @@ edgevision/
 │   ├── vision_task.h                     # 通用同步任务入口
 │   ├── function_plugin.h                 # 功能插件基础接口
 │   ├── function_task_hooks.h              # 可选任务扩展和未过滤候选标记
-│   └── testing/ice_replay.h               # 回放/诊断支持；非正式人工框入口
 ├── src/
 │   ├── vision_task.cpp                   # 通用装配和逐帧主链
 │   ├── evs_register.h                    # 静态登记辅助
@@ -172,14 +168,10 @@ edgevision/
 ├── configs/winch_ice.yaml                # 正式算法配置；单路、640×640
 ├── winch_model.rknn                      # 卷扬定位模型；需单独部署
 ├── tools/
-│   ├── ice_replay/                       # P6图片回放、JSON、叠图和掩码
-│   ├── winch_ice_demo/                   # 无窗口相机检测CLI
-│   └── winch_ice_ui/                     # 可选Qt Quick单路宿主
+│   └── winch_ice_demo/                   # 图片、相机和 Qt UI 的统一宿主
 ├── tests/
 │   ├── test_ice.cpp                      # 配置、解码、像素、候选及结果契约
-│   ├── ice_test_support.h                # 内部人工框测试适配
-│   ├── test_ice_allocation.cpp           # 内存分配失败恢复
-│   └── compat/                          # 旧插件接口兼容fixture
+│   └── test_plugin_integration.cpp        # 当前插件集成回归
 └── docs/winch_ice.md                     # 源码仓库接入说明
 ```
 
@@ -215,7 +207,7 @@ flowchart LR
     P --> R[当前帧report与掩码]
 ```
 
-每帧先由 `VisionTask` 执行完整流程，插件生成专用报告；`Detector` 再复制报告给调用方。这样客户接口和通用任务入口使用同一份业务逻辑。[实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:48)。
+每帧先由 `VisionTask` 执行完整流程，插件生成专用报告；`Detector` 再复制报告给调用方。这样客户接口和通用任务入口使用同一份业务逻辑。[实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)。
 
 ### 4.3 插件登记与可选能力
 
@@ -234,7 +226,7 @@ flowchart LR
 
 这些扩展让公共任务按能力调用，避免在任务主链硬编码“模块 8 的特殊处理”。未过滤标记只取消该层 decoder 的业务阈值，不能恢复更早已被后端丢弃的数据；正式单类 YOLOX 显式路径本身没有后端 NMS。
 
-登记仍依赖链接器保留对象文件、系统加载器实际加载动态库。当前项目没有自动扫描目录、`dlopen` 和卸载插件的管理器。[接口](/home/tronlong/lyp/code/edgevision/include/evs/function_task_hooks.h:7)、[登记](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:574)。
+登记仍依赖链接器保留对象文件、系统加载器实际加载动态库。当前项目没有自动扫描目录、`dlopen` 和卸载插件的管理器。[接口](/home/tronlong/lyp/code/edgevision/include/evs/function_task_hooks.h:7)、[登记](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ### 4.4 模型共享与并发边界
 
@@ -266,21 +258,21 @@ flowchart LR
 
 插件初始化还检查：模型路径非空、输入宽高各在 1–8192、关闭 ground、输入色序为 RGB/BGR；通用入口允许类别数 1–4096，目标类别须在对应范围内，后端为 RKNN、输出格式属于 flat6/yolov8/yolox。客户 Detector 在此基础上进一步固定 RGB、单类 class0、YOLOX 和 letterbox。实际模型形状和网格检查会继续收紧条件，例如 YOLOX 要求输入宽高能被 32 整除。
 
-`initialize()` 已初始化时直接返回成功，不重新加载新参数。需要更换模型、输入规格或相机时，先 `release()` 再初始化。初始化过程借助通用任务的模型引用回滚；若要求预热，冰雪插件会要求预热成功。[适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:20)、[初始化](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:124)。
+`initialize()` 已初始化时直接返回成功，不重新加载新参数。需要更换模型、输入规格或相机时，先 `release()` 再初始化。初始化过程借助通用任务的模型引用回滚；若要求预热，冰雪插件会要求预热成功。[适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)、[初始化](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)。
 
 ### 5.2 图像适配：RGB 与灰度
 
 客户 `ImageData` 只包含数据指针、宽、高、通道数和毫秒时间戳，没有 stride 或缓冲区长度。
 
 - `channels=3`：按紧凑 RGB24 解释，行长度为 `width × 3` 字节。
-- `channels=1`：将每个灰度值复制到 R/G/B 三通道，临时向量存活到同步调用返回。
+- `channels=1`：将每个灰度值复制到实例持有的三通道缓冲；该缓冲跨帧复用，`release()` 归还其存储。
 - 其他通道数、空指针或不合法尺寸：返回错误，清空当前帧业务结果。
 
 RGB 缓冲由宿主拥有，在 `detect()` 返回前必须有效。带行填充的 RGB、BGR、NV12 不能直接按客户结构送入，应先由宿主转换。通用 `VisionTask + Frame` 的底层路径支持 RGB/BGR/NV12 和 stride，但它比客户 Detector 接口更宽，不能混用输入约定。
 
-客户尺寸检查要求宽高非零，宽不超过 `INT_MAX/3`、高不超过 `INT_MAX/2`、总像素数不超过 `INT_MAX`，以避免内部整数运算溢出。这些上限属于表示范围检查，不是实际内存容量或可达到帧率的承诺。图像实际缓冲至少要有 `width × height × channels` 字节，仍由宿主保证。
+客户尺寸检查要求宽高非零，宽不超过 `INT_MAX/3`、高不超过 `INT_MAX/2`、总像素数不超过 `INT_MAX`；RGB 和灰度输入还在读取像素前检查三通道字节数能否用 `size_t` 表示及不超过向量容量上限。这些上限属于表示范围检查，不是实际内存容量或可达到帧率的承诺。图像实际缓冲至少要有 `width × height × channels` 字节，仍由宿主保证。
 
-灰度转三通道后饱和度恒为 0，HSV 计量主要依赖亮度，丢失颜色区分能力。接口支持灰度不等于灰度现场精度已验收。[图像适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.h:43)。
+灰度转三通道后饱和度恒为 0，HSV 计量主要依赖亮度，丢失颜色区分能力。接口支持灰度不等于灰度现场精度已验收。[图像适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.h)。
 
 ### 5.3 通用任务主链：VisionTask
 
@@ -288,7 +280,7 @@ RGB 缓冲由宿主拥有，在 `detect()` 返回前必须有效。带行填充�
 
 冰雪关闭地面映射，不依赖矩阵标定、地面距离或吊钩位置。`MachineContext` 仍存在于通用函数签名中，冰雪 `decide()` 不使用它。
 
-通用任务通过 `IUnfilteredDetectionInput` 检测到冰雪需求后，用 0 阈值调用 decoder，使低分、零分候选能进入插件。业务置信度阈值在插件内部统一执行。[任务主链](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp:329)。
+通用任务通过 `IUnfilteredDetectionInput` 检测到冰雪需求后，用 0 阈值调用 decoder，使低分、零分候选能进入插件。业务置信度阈值在插件内部统一执行。[任务主链](/home/tronlong/lyp/code/edgevision/src/vision_task.cpp)。
 
 ### 5.4 卷扬模型与显式 YOLOX 解码
 
@@ -342,7 +334,7 @@ width, height   原图像素宽高
 
 `width/height` 不是右下角坐标。框显示、掩码和面积分母使用同一套舍入后的端点，避免画框范围与计量范围不一致。
 
-计量使用原始分辨率图像；模型输入 640×640 不意味着以 640×640 图像计算 HSV。也没有将每个矩形裁剪成独立小图再做等价声明，当前实现使用全图掩码及全图形态学边界处理。[像素框转换](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:168)。
+计量使用原始分辨率图像；模型输入 640×640 不意味着以 640×640 图像计算 HSV。也没有将每个矩形裁剪成独立小图再做等价声明，当前实现使用全图掩码及全图形态学边界处理。[像素框转换](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ### 5.6 框处理的两个分支：候选列表与业务对象
 
@@ -378,7 +370,7 @@ flowchart TD
 
 NMS 采用置信度降序贪心保留，当与已保留框的 **IoU 严格大于** `nms_threshold` 时抑制。等于阈值不会被这一条件抑制；同分先后没有稳定排序保证。阈值为 1 时完全重叠框也可能同时留下，随后因交叠而无法计量。
 
-依据：[候选与业务分流](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:405)。
+依据：[候选与业务分流](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ### 5.7 HSV 候选像素生成
 
@@ -392,7 +384,7 @@ NMS 采用置信度降序贪心保留，当与已保留框的 **IoU 严格大于
 
 也就是默认不限制色相，筛选“低饱和度且较亮”的像素。HSV 只是颜色规则，不提供雪、霜、冰的语义分类。
 
-整帧颜色转换和候选掩码每次准备一次，供该帧多个卷扬复用。当前即便业务对象为空，也会先准备像素数据，因此成功“无框”仍有相关图像处理成本。[像素准备](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp:27)。
+整帧颜色转换和候选掩码每次准备一次，供该帧多个卷扬复用。当前即便业务对象为空，也会先准备像素数据，因此成功“无框”仍有相关图像处理成本。[像素准备](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp)。
 
 ### 5.8 逐对象质量判断、形态学与面积统计
 
@@ -424,7 +416,7 @@ ice_ratio      = snow_pixels / surface_pixels
 
 **分母是整个检测矩形，包含框内背景和支架。**它不等于真实卷扬表面积，也不是雪的体积、厚度或物理表面覆盖率。开闭运算会改变细小区域，统计分子也不等于直接阈值命中的原始像素数。
 
-实现用全分辨率 `surface/snow` 掩码，不是只分配 ROI 大小的掩码。这便于诊断，也会随原图尺寸和对象数增加内存流量。[逐框计量](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp:86)、[质量编排](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:478)。
+实现用全分辨率 `surface/snow` 掩码，不是只分配 ROI 大小的掩码。这便于诊断，也会随原图尺寸和对象数增加内存流量。[逐框计量](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.cpp)、[质量编排](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ### 5.9 结果汇总与报警
 
@@ -439,7 +431,7 @@ alert_level = 存在(valid && ice_ratio >= area_ratio) ? ALERT_WARN : ALERT_NONE
 
 `RESULT_MATCH` 不依赖 HSV 有效性。因此“有对象但全部无效”仍是 MATCH，比例为 -1，报警为 NONE；这不能解释成冰雪风险已排除。
 
-报警没有连续帧门槛、滞回或跨帧保持。20% → 60% → 20% 的输入比例对应不报警 → 报警 → 不报警；重复时间戳也会再次处理。`exit_on_alarm` 仅保留配置兼容，不使检测器停止或进程退出。[汇总与通用输出](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:281)。
+报警没有连续帧门槛、滞回或跨帧保持。20% → 60% → 20% 的输入比例对应不报警 → 报警 → 不报警；重复时间戳也会再次处理。`exit_on_alarm` 仅保留配置兼容，不使检测器停止或进程退出。[汇总与通用输出](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)。
 
 ### 5.10 错误清理与实例状态
 
@@ -447,47 +439,43 @@ alert_level = 存在(valid && ice_ratio >= area_ratio) ? ALERT_WARN : ALERT_NONE
 
 `Detector::detect()` 捕获 `std::bad_alloc` 并映射为内存错误，其他 `std::exception` 映射为后处理失败，再执行清理。不能据此宣称所有 API、任意回调异常都被统一兜底；例如初始化、热更新没有相同的完整异常捕获范围。
 
-跨帧保留的是配置、模型引用和日志统计，不保留上帧比例作为当前结果。对象索引也只属于当前帧；本库没有为两个卷扬实现稳定跟踪 ID。[清理](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:302)、[客户异常边界](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:126)。
+跨帧保留的是配置、模型引用和日志统计，不保留上帧比例作为当前结果。对象索引也只属于当前帧；本库没有为两个卷扬实现稳定跟踪 ID。[清理](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)、[客户异常边界](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)。
 
 ---
 
 ## 六、工具与辅助能力详解
 
-### 6.1 ice_replay：固定图片回放
+### 6.1 统一 demo 的入口与依赖
 
-图片工具直接调用正式 Detector，目前只读取 **P6 PPM**，JPEG/PNG 需先转换。输出包括 JSON、叠加图和可取得的逐对象掩码，适合固定同一帧反复核对坐标、颜色和阈值。
+唯一可执行程序为 `winch_ice_demo`，通过 `image`、`camera` 和 `ui` 子命令选择模式。图片模式读取 P6 PPM；相机模式采集并转换为 RGB；UI 模式负责单通道画面、结果和快照。三种模式都使用同一个 Detector 接口，模型及工况由宿主配置。
 
-JSON 包含 `snow_detections`，并显式标记：
-
-```json
-{"detections_target":"winch","detections_stage":"pre_confidence_pre_nms"}
+```bash
+winch_ice_demo image --task configs/winch_ice.yaml --input input.ppm --out /tmp/ice_image/run
+winch_ice_demo camera --task configs/winch_ice.yaml --device /dev/video0 --frames 100 --out /tmp/ice_camera/run
+winch_ice_demo ui --task configs/winch_ice.yaml --config configs/camera_config.json --channel 0
 ```
 
-候选 JSON 可很大，叠图仍只画 `objects`。无对象显示 `NO WINCH`，有对象但均无有效计量显示 `MEASUREMENT N/A`，有有效计量再按报警状态显示 `ALARM/NO ALARM`。[回放输出](/home/tronlong/lyp/code/edgevision/tools/ice_replay/replay_io.h:78)。
+### 6.2 构建条件
 
-工具也支持 `--sequence sequence.json`，依次读取 `frames` 数组。每项要求 `angle/working`，可选 `image/valid/context_age_ms/image_age_ms`；逐项 image 相对路径按序列 JSON 目录解释，未指定则使用命令行输入图。序列模式用来演示逐帧输入及宿主工况门控，不提供人工框，也不为模型补充跨帧跟踪能力。
+图片模式需要 OpenCV；相机模式另需 Linux、启用 GStreamer 及开发包；UI 需要 Linux、共享库、OpenCV、Qt 和 GStreamer。`EVS_BUILD_TOOLS=ON` 且 OpenCV 开启时构建 demo；显式开启 `EVS_BUILD_ICE_UI` 即使 TOOLS=OFF 也构建。`EVS_WITH_GSTREAMER=OFF` 关闭相机 CLI，不取消 UI 的 GStreamer 依赖。带 UI 的程序运行任何模式都需要 Qt 运行库，图片和相机模式不初始化 Qt 平台。安装前缀不会自动清理旧版本程序。
 
-产物以输出前缀组织，包含 `_result.json`、`_original.ppm`、`_overlay.ppm`，以及可取得的 `_object_<序号>_roi.pgm`、`_object_<序号>_snow.pgm`；其中 roi 文件保存 surface 掩码，多帧时前缀加帧序号。复用前缀会先删除旧图像和掩码，跳过检测或 API 报错时只保留本次 JSON，避免把旧掩码当成本帧结果。正常完成且 API 均未报错退出 0；出现检测 API 错误会累计并最终退出 1，参数、配置、读图等异常退出 2。无业务对象或宿主跳过检测均可能正常退出，所以脚本仍应检查 JSON 中的 `api_called/host_reason/status`。
+### 6.3 宿主工况和输出
 
-### 6.2 winch_ice_demo：相机命令行宿主
+图片支持序列和宿主工况示例；相机默认逐帧检测，可选模拟工况或外部工况 JSON，两者互斥。门控属于宿主，不是 Detector 规则。CLI JSON 包含临时卷扬候选；UI 事件和快照格式与 CLI 不同。详细参数、输出及部署见[统一 demo 说明](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/README.md)。本次未运行 demo 或设备验证；旧 UI 的板测记录见[历史板测](../evs_ice_ui/evs_ice_ui_实现与板端验证.md)。
 
-相机 CLI 负责采集、NV12 转紧凑 RGB、调用 Detector 和输出结果，本身不创建显示窗口。可通过设备节点或相机 JSON 选择来源；显式通道必须与任务配置一致，采集尺寸以实际协商结果为准。
+相机 CLI 的 `cap::select_entry()` 在指定通道缺失时可回退其他条目，匹配的条目也不检查 enable；后续仅检查请求通道与任务通道是否一致，不能证明实际选中的设备属于该通道。UI 则拒绝缺失或禁用通道。此区别由源码确认，尚未实机复现。[CLI 选路](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/camera_mode.cpp)、[UI 选路](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.cpp)
 
-默认逐帧检测。可选 `--simulate-context` 或 `--context-json` 演示宿主门控，二者互斥。`host_gate.h` 的示例规则要求工况有效、数据新鲜、大臂角度恰为 0、正在作业；默认新鲜度窗口为 500 ms。这些条件属于宿主示例，没有放进冰雪算法内部。[门控](/home/tronlong/lyp/code/edgevision/tools/ice_replay/host_gate.h:33)。
+UI 每次启动建立新的会话及代次，采集线程将 RGB 帧放入单槽 `LatestMailbox`，检测线程读取最新帧并将图像副本、结果、通道、帧号和耗时组成一个 `Observation`，放入完成结果单槽。GUI 轮询时只接收当前代次、序号递增的结果；单槽允许覆盖未消费的旧帧，因此采集帧数、检测次数和显示次数可能不同。显示的是与结果绑定的那一帧，而非承诺每帧都显示。
 
-相机 CLI 检查输入为紧凑 NV12、宽高为偶数，且缓冲长度恰好匹配 `width × height × 3/2`，之后转换为 RGB。首帧等待上限 8 秒、后续为 3 秒；超时或格式不符走异常退出。外部工况 JSON 每帧读取 `boom_angle/is_working/valid/timestamp_ms`，读取或解析失败时按无效工况处理，宿主跳过帧会清空本帧显示结果。`--out` 控制是否额外落盘，终端 JSON 仍逐帧输出。
+UI 从 JSON 中按 channel 严格选路：所有条目的通道必须唯一且在 0–254，设备必须是绝对路径，enable 为布尔值，并检查尺寸及帧率；所选项缺失或禁用均报错。采集管线协商 RGB 后，按 `GstVideoFrame` 的实际偏移与行跨度复制为紧凑 RGB；`capturedMs` 取映射样本时的主机单调时钟，并非传感器曝光时间。[配置解析](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.cpp)、[采集](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/camera_source.cpp)
 
-### 6.3 winch_ice_ui：可选实时界面
+CLI JSON 通过 `snow_detections` 输出业务筛选前的临时卷扬候选，`objects` 为业务对象；UI 的 `observationJson()` 输出状态与对象，不导出候选数组。快照从同一个 Observation 保存原图、叠图和 JSON，每个文件分别提交，不能保证三个文件整体原子写入。[CLI 序列化](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/replay_io.h)、[UI 序列化与快照](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.cpp)
 
-Qt Quick 宿主负责单路采集、同帧图像与结果配对、开始/停止、停止后切换通道和保存快照。框采用原图像素坐标，界面按有效性和比例显示绿/红框，无效对象显示黄色虚线及 N/A。
-
-UI 调用相同的 Detector 动态库，没有另写一套 HSV 报警算法。当前快照 JSON 输出对象和状态，尚未导出完整 `snow_detections`；不能用 UI 快照代替 CLI 候选输出。[宿主说明](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/README.md:1)、[快照序列化](/home/tronlong/lyp/code/edgevision/tools/winch_ice_ui/ui_support.cpp:128)。
+采集首帧超时为 8 秒，之后无新帧为 3 秒；显示结果按采集时间超过 3 秒也会清除。单帧 API 错误作为该帧观测交付，后续帧可继续，但累计错误影响退出状态；采集或初始化异常结束会话。停止请求设置标志并关闭帧邮箱，工作线程结束后回收；同步推理没有硬取消保证。上述为源码行为，统一入口尚未进行本次 Qt 或设备运行验证。[线程和会话](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ice_controller.cpp)、[数据结构](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/ui_support.h)
 
 ### 6.4 掩码与内部测试入口
 
-只读掩码诊断可复制插件当前计量的 `surface/snow`，供示例保存和查看。无效对象可能只有 surface 而无 snow；跳过计量的对象可能没有可导出掩码，不应以“没有掩码文件”直接推断 API 未运行。
-
-正式 `Detector` 无人工框输入，也无固定区域代替模型的回退。人工框来自内部测试适配，用来隔离像素计量规则。测试能注入框不代表客户可跳过模型。[掩码复制](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:519)。
+掩码诊断位于插件内部，供 demo 和测试读取；正式 Detector 无人工框输入，也无固定区域代替模型的回退。
 
 ### 6.5 统一日志与成功帧窗口
 
@@ -497,7 +485,7 @@ UI 调用相同的 Detector 动态库，没有另写一套 HSV 报警算法。�
 
 因此首窗口为 1 帧、第二窗口为第 2–100 帧，共 99 帧，后续通常每 100 帧一窗。拒绝帧不进入这一成功窗口，不能拿窗口计数当全部调用数。
 
-宿主日志回调是进程级设置，注册和替换未建立同步保护，应在并发检测前完成；回调内应自行隔离异常。大量候选逐帧输出 JSON 的成本也不包含在“模型纯推理耗时”这一简单解释中。[窗口统计](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:348)、[日志回调实现](/home/tronlong/lyp/code/edgevision/src/core/algo.cpp:13)。
+宿主日志回调是进程级设置，注册和替换未建立同步保护，应在并发检测前完成；回调内应自行隔离异常。大量候选逐帧输出 JSON 的成本也不包含在“模型纯推理耗时”这一简单解释中。[窗口统计](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)、[日志回调实现](/home/tronlong/lyp/code/edgevision/src/core/algo.cpp:13)。
 
 ---
 
@@ -522,8 +510,13 @@ sequenceDiagram
         T->>B: 使用虚拟图像预热；失败则回滚
     end
     T-->>D: 初始化状态
-    D->>T: 借用functionPlugin指针
-    D-->>H: 0或错误码
+    alt 核心初始化成功
+        D->>T: 借用functionPlugin指针并检查类型
+        D->>D: 保存配置并标记就绪
+        D-->>H: 0
+    else 核心初始化失败
+        D-->>H: 错误码
+    end
 ```
 
 若先从 YAML 读取，`load_config()` 在此之前执行。加载配置成功只表示配置解析和部分契约检查通过，不等于模型文件、形状、SDK 和全部阈值范围已通过正式初始化检查。
@@ -643,8 +636,8 @@ flowchart TD
 [宿主] detector.initialize(config)
 └─ [冰雪] Detector::initialize()
    ├─ 已初始化？是 → 返回0，保留已有配置
-   ├─ valid_public_config()，复制配置为next
-   ├─ make_task_config(next) → 固定模块8、RGB、单类YOLOX等
+   ├─ valid_public_config() 检查相机号
+   ├─ make_task_config(config) → 固定模块8、RGB、单类YOLOX等
    ├─ [核心] VisionTask::initialize(const TaskConfig&)
    │  └─ initializeTask(config, 空FunctionOptions)
    │     ├─ create_function_plugin(0x0008)
@@ -670,7 +663,7 @@ flowchart TD
    │     ├─ TaskDebug::configure()，置initialized=true
    │     └─ ModelLease.committed=true，返回0
    ├─ task.functionPlugin() → dynamic_cast为WinchIcePlugin借用指针
-   ├─ 检查确实取得冰雪插件，保存next和initialized
+   ├─ 检查确实取得冰雪插件，保存config并标记initialized
    └─ 返回0给宿主
 ```
 
@@ -687,7 +680,7 @@ ModelLease未提交时会调用任务release并撤销该次注册表引用；正
 ```text
 [宿主] detector.detect(image, result)
 └─ [冰雪] Detector::detect()                         外层异常边界
-   └─ Detector::Impl::detect()
+   └─ 在 Detector::detect() 内组织同步流程
       ├─ 检查initialized；失败走Impl::reject()
       ├─ [内联] winch_ice::detail::make_frame(image, camera, frame, gray_rgb)
       │  ├─ 检查data、尺寸、channels
@@ -716,8 +709,8 @@ ModelLease未提交时会调用任务release并撤销该次注册表引用；正
       │     ├─ TaskDebug::note() → 成功帧耗时/报警等统计
       │     ├─ TaskDebug::maybe_dump() → 按策略保存模型输入与元数据
       │     └─ 返回0
-      ├─ [冰雪] plugin->winch_result() → 读取任务中唯一插件的report
-      ├─ result = *current → 复制候选、对象及专用状态
+      ├─ 核心成功 → plugin->winch_result()，复制候选、对象及专用状态
+      ├─ 核心失败 → Impl::reject() 清理专用输出
       ├─ 统计计数发生变化？→ 从infer.last_ms填写inference_time_ms
       └─ 返回VisionTask的状态码，退出同步调用
 ```
@@ -830,9 +823,14 @@ sequenceDiagram
     P-->>T: 状态码与generic
     T->>T: 成功时统计和按策略取证
     T-->>D: 状态码
-    D->>P: winch_result()
-    P-->>D: report借用指针
-    D->>D: 复制report，补推理耗时
+    alt 核心成功
+        D->>P: winch_result()
+        P-->>D: report借用指针
+        D->>D: 复制report
+    else 核心失败
+        D->>D: 清理专用结果
+    end
+    D->>D: 本次统计更新时补推理耗时
     D-->>H: 返回状态码，同时填专用result
 ```
 
@@ -842,14 +840,14 @@ sequenceDiagram
 
 | 失败位置 | 清理与返回路线 | 不会继续执行的步骤 |
 | --- | --- | --- |
-| 未初始化或make_frame失败 | Impl::reject → plugin存在则reject_call；清客户result并返回 | 核心预处理、模型与HSV |
-| acceptFrame、预处理或后端返回错误 | VisionTask::rejectFrame → hooks->reject_frame → 冰雪reject_call → publish | 后续decoder或插件正常计量 |
-| 框数超过2、框数据非法 | 插件fail → reject_call → 返回非0 → finishDetect设置status并返回 | 剩余像素处理、成功统计与maybe_dump |
-| 像素准备失败、计量内存/后处理失败 | reject_call清report/掩码，状态逐层返回 | 当前帧后续对象及成功返回 |
+| 未初始化或make_frame失败 | Impl::reject 清专用结果；插件存在时清报告和掩码 | 核心预处理、模型与HSV |
+| acceptFrame、预处理或后端返回错误 | VisionTask::rejectFrame → hooks->reject_frame 重置通用结果、清报告并发布状态 | 后续decoder或插件正常计量 |
+| 框数超过2、框数据非法 | 插件fail 清报告和掩码、发布冰雪字段并返回非0 | 剩余像素处理及成功返回 |
+| 像素准备失败、计量内存/后处理失败 | 插件fail 清报告和掩码，状态逐层返回 | 当前帧后续对象及成功返回 |
 | 小框、交叠、kIceUnobservable | 对象保留invalid；处理其他对象并最终返回0 | 只跳过该对象的有效比例写入 |
 | std::bad_alloc或其他std::exception进入Detector外层catch | Impl::reject，分别映射MemoryAllocation/PostprocessFailed | 正常结果交付 |
 
-`reject_frame()`先重置通用Result，再调用`reject_call()`；后者清候选、对象、计量掩码和报警并publish。核心在错误时仍可通过hook清掉插件上一帧结果，所以Detector即使在rc非0时读取report，也不会把旧有效对象作为本帧交付。
+`reject_frame()`先重置通用Result，再清帧并发布状态；插件直接 `decide()` 失败时只发布冰雪负责的字段，不重置通用 Result 的其他字段。Detector 在核心返回错误时不读取报告，而是清理专用输出；若本次核心帧统计已更新，仍可补本次推理耗时。未初始化或释放后相机号为 `0xFFFFFFFF`，就绪实例失败保留配置相机号。
 
 统计也有返回分支：预处理失败和推理失败会调用`TaskDebug::note()`记录错误；acceptFrame失败、插件decide失败会提前返回，不走成功收尾。Detector是根据统计计数是否变化来决定补填infer.last_ms，因此失败结果里的耗时不能作为有效识别依据。
 
@@ -890,7 +888,8 @@ sequenceDiagram
    │  │  └─ 清configured、计量时间、帧计数、report、measurements
    │  ├─ [核心] 销毁plugin、mappers、decoder，initialized=false
    │  └─ backend.reset() → 释放本任务shared_ptr
-   └─ [冰雪] Detector initialized=false
+   ├─ [冰雪] 归还实例灰度扩展缓冲的存储
+   └─ [冰雪] Detector initialized=false，保存的宿主配置仍在
 
 最后一个后端shared_ptr释放时
 └─ [核心] ~RknnBackend() → release()
@@ -909,7 +908,7 @@ sequenceDiagram
 | 对象 | 拥有者与存活期 | 后续用途 |
 | --- | --- | --- |
 | ImageData.data原图 | 宿主，至少到detect返回 | 预处理与原图HSV都会读 |
-| gray_rgb | Detector::Impl::detect局部变量 | 灰度输入临时RGB；直到核心返回后才销毁 |
+| gray_rgb | Detector::Impl 实例成员 | 灰度扩展缓冲跨帧复用；`release()` 归还存储 |
 | input/pre_map/output/targets | 核心单帧局部变量 | 模型输入、行矩阵、坐标映射；调用结束释放 |
 | RKNN输出缓冲 | SDK分配、OutputGuard归还 | 转成自有float向量后不再依赖 |
 | plugin.report_/measurements_ | 当前任务的冰雪插件 | 保留最近一次业务报告与掩码，下一帧/失败/reset覆盖 |
@@ -930,81 +929,35 @@ TaskDebug::note在正常核心收尾时即使debug未启用也会更新统计；
 
 #### 7.11.3 沿源码继续跟踪的入口
 
-| 查什么 | 固定427a3a6的源码位置 |
+| 查什么 | 当前源码入口 |
 | --- | --- |
-| 客户配置/初始化/检测/更新/释放 | winch_ice_api.cpp:162 / 97 / 126及62 / 138 / 156 |
-| 核心装配与失败回滚 | vision_task.cpp:124–228 |
-| 核心帧校验/预处理/Prepared/拒绝帧 | vision_task.cpp:231 / 246 / 285 / 309 |
-| 推理、decoder、插件与统计收尾 | vision_task.cpp:327–416 |
-| 核心热更新与资源释放 | vision_task.cpp:438 / 515 |
-| 注册表共享与引用减少 | model_registry.cpp:10 / 36 |
-| 后端分派与SDK边界 | backend_factory.cpp:52 / 66；rknn_backend.cpp:124 / 244 / 253 / 381 |
-| 业务筛选/发布/错误清理/reset | winch_ice_plugin.cpp:312 / 290 / 302 / 543 |
-| 原图像素准备与逐框计量 | ice_measurement.cpp:27 / 86 |
+| 客户配置、初始化、检测、更新、释放 | `winch_ice_api.cpp`：`load_config`、`Detector`各方法 |
+| 核心装配与失败回滚 | `vision_task.cpp`：`initializeTask`及局部`ModelLease` |
+| 核心帧校验、预处理、拒帧 | `vision_task.cpp`：`acceptFrame`、`detect`、`detectPrepared`、`rejectFrame` |
+| 推理、decoder、插件和统计 | `vision_task.cpp`：`finishDetect` |
+| 热更新与释放 | `vision_task.cpp`：`updateTask`、`release` |
+| 模型共享 | `model_registry.cpp`：`acquire`、`release` |
+| 后端分派与SDK边界 | `backend_factory.cpp`、`rknn_backend.cpp` |
+| 筛框、发布、清帧、reset | `winch_ice_plugin.cpp`：`decide`、`publish`、`clear_frame_result`、`reset` |
+| 像素准备和逐框计量 | `ice_measurement.cpp`：`prepare_ice_pixels`、`measure_ice_pixels` |
 
-本补充依据固定提交源码逐段核对；既有主机测试范围仍按8.4解释，没有由调用树推导出新的真实模型或硬件验收结论。
+上述入口按当前提交核对；既有主机测试范围仍按8.4解释，没有由调用树推导出新的真实模型或硬件验收结论。
 
 #### 7.11.4 从宿主main把这些调用串成程序
 
-图片程序`tools/ice_replay/main.cpp`的入口顺序：
-
-```text
-[宿主] main(argc,argv)
-├─ 检查参数数量
-├─ load_config(task.yaml,cfg) → 7.6.2
-├─ 构造Detector并initialize(cfg) → 7.6.3，只在循环外一次
-├─ 可选FileStorage读取sequence.frames
-├─ 逐条输入：
-│  ├─ PpmImage(path) → token()/parse_int()校验并读取P6像素
-│  ├─ PpmImage::frame() → ImageData，fresh_time()填写时间戳
-│  ├─ 根据序列条目构造HostWorkingCondition
-│  ├─ host_decision() → 判断宿主是否允许检测
-│  ├─ 允许 → detector.detect()，进入7.7；否则清当前显示结果
-│  ├─ artifacts(detector,image,result,...)
-│  │  ├─ IceReplayAccess::copyMasks() → 只读复制插件掩码
-│  │  └─ artifacts(image,result,...,masks) → 写JSON、按状态保存图像
-│  └─ json(result,decision,status) → stdout
-├─ 按累计API错误返回0或1；外层异常返回2
-└─ 作用域结束，Detector析构释放任务
-```
-
-相机CLI`tools/winch_ice_demo/main.cpp`复用同一Detector，宿主前半段改为：参数解析 → load_config → 可选`cap::load_capture_config/select_entry`选择设备 → Detector初始化 → `GstCapture::open()` → 循环`grab_for()` → 检查紧凑NV12并`cvtColor()`到RGB → 可选host_decision → Detector检测 → JSON与可选artifacts → 正常结束camera.close。相机抓帧循环与工况门控在宿主，不是核心每次detect替宿主重新打开设备。
-
-Qt宿主也在采集后调用相同Detector，线程和界面交付属于独立宿主层；相关UI专项报告负责其线程生命周期。本节的插件调用树不会因使用Qt而换成另一套算法。
+图片模式由 `main.cpp` 分派至 `image_mode.cpp`：读取配置并初始化 Detector，读取 P6 图片和可选序列，按宿主工况决定是否调用检测，再通过 `replay_io.h` 输出结果与可取得的掩码。相机模式由 `camera_mode.cpp` 负责取帧、转换、可选门控及输出；UI 模式由 `ui_mode.cpp` 和控制器负责采集、显示和快照。各模式共享 Detector，宿主门控和采集不属于算法库。具体入口见 [demo 目录](/home/tronlong/lyp/code/edgevision/tools/winch_ice_demo/README.md)。
 
 ---
 
 ## 八、编译构建体系
 
+独立 `test_ice_allocation.cpp` 的分配失败测试被整合到 [test_ice.cpp](/home/tronlong/lyp/code/edgevision/tests/test_ice.cpp:378)；静态、动态冰雪测试使用该源码，实际运行范围还受编译选项控制。Python CLI 测试被移除，当前由冰雪测试程序的 `--cli` 模式启动 demo，检查错误输出、退出码和失败时不产生结果文件；仅当 demo 和冰雪测试目标存在时登记。不能因为文件删除就断定所有测试覆盖消失，也不能假设新测试与旧测试覆盖完全等价。
+
+旧冻结头与 v1 插件 fixture 已删除，当前集成测试不再验证旧二进制混用。历史通过结论仍限于历史提交及工具链；未执行新旧混用实验。
+
 ### 8.1 目标与产物
 
-| CMake 目标 | 产物 | 说明 |
-| --- | --- | --- |
-| `evs` | `libevs.a` | 核心静态库 |
-| `evs_shared` | `libevs_core.so.1` 及链接名 | 核心动态库 |
-| `evs_ice` | `libevs_ice.a` | 冰雪静态库，包含客户 API 和计量实现 |
-| `evs_ice_shared` | `libevs_ice.so.1` 及链接名 | 依赖核心动态库 |
-| `ice_replay` | 图片回放程序 | 需相关工具开关及 OpenCV |
-| `winch_ice_demo` | 相机 CLI | 另需可用 GStreamer |
-| `winch_ice_ui` | Qt 实时宿主 | 单独开关，默认关闭 |
-
-`EVS_BUILD_SHARED=OFF` 时不生成共享库，静态库仍保留。`evs_ice` 的源文件只包含冰雪三份 `.cpp`，人员和高度规则由另外两组插件承载。
-
-影响冰雪工具与测试是否创建的条件如下：
-
-| 目标/开关 | 创建条件及默认值 |
-| --- | --- |
-| `EVS_BUILD_TESTS` | 默认 ON；常规测试仅在顶层构建创建 |
-| `EVS_BUILD_TOOLS` | 默认 ON；常规冰雪 CLI 总开关，顶层构建生效 |
-| `ice_replay` | TOOLS=ON 且 OPENCV=ON |
-| `winch_ice_demo` | TOOLS、OPENCV、GSTREAMER 均 ON，UNIX 非 Apple，且 pkg-config 找到所需 GStreamer 开发组件；缺依赖时省略目标 |
-| `evs_ice_cli` 测试 | 存在 ice_replay、TESTS=ON，且找到 Python3 解释器 |
-| 分配失败测试 | TESTS=ON 且 OPENCV=ON |
-| 动态冰雪测试 | TESTS=ON 且 SHARED=ON；旧插件集成 fixture 另受 UNIX 条件约束 |
-| `EVS_BUILD_LEGACY_TOOLS` | 默认 OFF；旧评测/采集工具需另行开启，不等于新冰雪 CLI |
-| `winch_ice_ui` | 独立 UI 开关，默认 OFF；要求 Linux、SHARED/OPENCV=ON、Qt5≥5.12、GStreamer≥1.16 |
-
-UI 不受普通 TOOLS 开关关闭影响，内部仍必需 GStreamer，不能用 `EVS_WITH_GSTREAMER=OFF` 取消 UI 的取流依赖。更完整的产品 UI 生命周期见 [UI 专项逻辑分析](../evs_ice_ui/evs_ice_ui_逻辑分析.md)。
+核心与冰雪插件分别生成 `evs`、`evs_ice` 静态库；开启共享库时另生成 `evs_shared`、`evs_ice_shared`。统一 `winch_ice_demo` 的模式和依赖见第六章。开启测试时，静态与动态冰雪测试使用同一源码；满足 demo 和测试目标条件时登记 CLI 测试。UI 测试需要启用 UI 和测试。旧版独立回放、UI 和分配失败测试目标不再生成。
 
 ### 8.2 链接注意点
 
@@ -1020,7 +973,7 @@ UI 不受普通 TOOLS 开关关闭影响，内部仍必需 GStreamer，不能用
 -Wl,--whole-archive /path/to/libevs.a /path/to/libevs_ice.a -Wl,--no-whole-archive
 ```
 
-再补齐 OpenCV、RKNN 等对应依赖。动态插件的 RUNPATH 为 `$ORIGIN`，便于找到同目录核心库；宿主仍需配置自身搜索路径。[构建与保留规则](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:136)。
+再补齐 OpenCV、RKNN 等对应依赖。动态插件的 RUNPATH 为 `$ORIGIN`，便于找到同目录核心库；宿主仍需配置自身搜索路径。[构建与保留规则](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)。
 
 ### 8.3 正式 RK3588 构建示例
 
@@ -1044,11 +997,15 @@ cp winch_model.rknn package_ice/share/edgevision/winch_model.rknn
 
 `cmake --install` **不安装模型**。保留样例中的 `../winch_model.rknn` 时，模型应在 `share/edgevision/winch_model.rknn`，相对于 `share/edgevision/configs/winch_ice.yaml` 解析。库目录由 GNUInstallDirs 决定，不一定恒为 `lib`。
 
-若开启 UI，追加 `-DEVS_BUILD_ICE_UI=ON`，并准备 Qt/GStreamer。PC 的 x86_64 产物不能直接放到 ARM 板；交叉编译须使用目标工具链、sysroot 和目标依赖。[安装规则](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:539)。
+若开启 UI，追加 `-DEVS_BUILD_ICE_UI=ON`，并准备 Qt/GStreamer。PC 的 x86_64 产物不能直接放到 ARM 板；交叉编译须使用目标工具链、sysroot 和目标依赖。[安装规则](/home/tronlong/lyp/code/edgevision/CMakeLists.txt)。
 
-### 8.4 本次主机实测及验证范围
+### 8.4 主机实测及验证范围
 
-本次从 `427a3a6` 用 `git archive` 提取独立源码快照，在 `/tmp/evs_ice_report_20261025` 构建，避免在外部源码目录生成测试文件。编译器为 GNU C++ 13.3.0，配置为：
+当前 `e3e86d9` 在 GNU C++13.3.0 下完成无OpenCV、无GStreamer的mock构建：共享配置CTest6/6、纯静态4/4。六段完整宿主示例中的本文11.1以当前头文件完成C++17语法检查；详细复现命令见[总体报告8.3](../edgevision分析报告.md#83-固定提交的本次构建验证)。静态配置不含两个动态测试，当前插件集成测试不再含旧版fixture。
+
+以下为2026-10-25针对 `427a3a6` 的历史记录，其CHECK数量和ABI标签不用于新提交：
+
+当时从 `427a3a6` 用 `git archive` 提取独立源码快照，在 `/tmp/evs_ice_report_20261025` 构建，避免在外部源码目录生成测试文件。编译器为 GNU C++ 13.3.0，配置为：
 
 ```bash
 cmake -S /tmp/evs_ice_report_20261025/source \
@@ -1071,9 +1028,9 @@ ctest --test-dir /tmp/evs_ice_report_20261025/build_mock \
 | 两个宿主日志示例 | 运行通过；属于打印演示，不视为完备行为断言 |
 | CTest 合计 | **6/6 通过** |
 
-日志为 [ctest_mock.log](/tmp/evs_ice_report_20261025/ctest_mock.log)，属于可清理的临时证据。当前主机未找到 OpenCV 开发环境，本次没有执行启用 OpenCV 的像素/分配失败测试，也没有运行真实 RKNN、相机、UI 或持续性能测试。
+历史日志为 [ctest_mock.log](/tmp/evs_ice_report_20261025/ctest_mock.log)，属于可清理的临时证据。当前主机未找到 OpenCV 开发环境，本次没有执行启用 OpenCV 的像素/分配失败测试，也没有运行真实 RKNN、相机、UI 或持续性能测试。
 
-文档中的 11.1 完整接入示例已使用当前公共头执行 C++17 语法检查通过，未链接或运行真实模型；文内文件链接和代码围栏已检查。
+11.1 示例本次重新按 e3e86d9 头文件完成语法检查；这不包含链接或模型运行。
 
 已有文档记录过 d6b63ba 的有 OpenCV 回归及更早 RK3588 板测，这些属于各自提交的历史记录，本文不将它们计入本次结果。尤其旧模型的真实单图/1000 帧记录，不能替代当前 10,665,756 字节模型的验收。
 
@@ -1097,7 +1054,7 @@ ctest --test-dir /tmp/evs_ice_report_20261025/build_mock \
 
 ### 9.1 公共类型与命名空间
 
-最新提交 `427a3a6` 将公共类型统一放到 `evs/status.h`：
+`427a3a6` 起将公共类型统一放到 `evs/status.h`：
 
 | 类型 | 定义 | 取值 |
 | --- | --- | --- |
@@ -1109,6 +1066,8 @@ ctest --test-dir /tmp/evs_ice_report_20261025/build_mock \
 前两种结果枚举分别具有完整成员名 `RESULT_NO_RESULT/RESULT_MATCH`、`ALERT_NONE/ALERT_WARN`。`AlertLevel` 与 `AlarmState` 含义相关，但数值不同，不能直接按整数互换。
 
 客户结构和 Detector 仍在 `evs::winch_ice`，旧的 `evs::winch_ice::ErrorCode/ResultCode/AlertLevel` 类型名没有保留同名别名。只写 `using namespace evs::winch_ice` 后再无限定使用这些公共类型的旧代码，应更新到 `evs::...`。部署时配套更新头文件、核心与冰雪库，并重新编译宿主。
+
+比例未知常量为 `evs::winch_ice::kIceRatioUnknown=-1`，定义在 `winch_ice.h`；`kIceUnobservable=0x0008C001` 是 `winch_ice::detail` 内部状态，不能继续依赖旧 `status.h` 中的公共名字。模块常量 `evs::kWinchIceModuleId=0x0008` 用于登记及错误编码。
 
 ### 9.2 客户结构和数据所有权
 
@@ -1140,6 +1099,8 @@ ctest --test-dir /tmp/evs_ice_report_20261025/build_mock \
 
 ### 9.4 错误码
 
+Detector失败时清空候选、对象和报警；未初始化或释放后结果相机号为 `0xFFFFFFFF`，就绪实例失败保留配置通道。只有本次核心帧统计已更新时才补推理耗时；异常清理不保证填入耗时。`detect()` 捕获分配异常及其他标准异常，初始化和热更新仅捕获分配异常；构造和非标准异常须按各入口契约处理。
+
 冰雪模块的错误码通常为 `0x0008EEEE`，常见值如下：
 
 | 错误 | 码值 | 常见触发 |
@@ -1156,7 +1117,7 @@ ctest --test-dir /tmp/evs_ice_report_20261025/build_mock \
 | PostprocessFailed | `0x00083005` | 明确后处理错误或检测异常映射 |
 | ConfigInvalid / Parse | `0x00084001/0x00084002` | 配置不兼容或解析失败 |
 
-`kIceUnobservable=0x0008C001` 在逐框计量内部使用，通常被转换为该对象 `valid=false`，不作为整帧 detect 失败直接返回。相同错误码可能有多个触发位置，应结合日志定位。[错误定义](/home/tronlong/lyp/code/edgevision/include/evs/status.h:31)。
+`kIceUnobservable=0x0008C001` 在逐框计量内部使用，通常被转换为该对象 `valid=false`，不作为整帧 detect 失败直接返回。相同错误码可能有多个触发位置，应结合日志定位。[错误定义](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/ice_measurement.h)。
 
 ### 9.5 正式 YAML 与配置适配
 
@@ -1182,12 +1143,14 @@ area_ratio: 0.5
 
 底层是轻量 YAML 子集解析器，不是完整 YAML 引擎；本接口使用平铺模型字段，不应自行改造成嵌套 `model_config:` 后仍假定等价。专属适配会拒绝未知 `ice_*`、非法模式、部分重复键/别名、非法整数或布尔文本，但不能据此宣称所有未知通用键均严格拒绝。
 
+`Model_path` 与 `model` 归一为同一字段，重复出现即使值相同也拒绝；加载失败不覆盖输出配置。文本有限性与类型校验、初始化的模型和阈值校验是不同阶段，须分别检查 `load_config()` 和 `initialize()` 的返回值。
+
 还有两处默认值差异需要注意：
 
 - 公共 `TaskConfig.area_ratio` 保留历史默认 **0.3**；客户 `DetectConfig` 和冰雪 YAML 适配默认 **0.5**。手工构造通用任务时须明确设置。
 - 专用 `load_config()` 要求 RGB、letterbox、单类 YOLOX、HSV 默认 80/180；通用冰雪任务实现允许较宽的格式/类别契约，以及通过 `FunctionOptions` 设置私有 HSV 参数。客户 `DetectConfig` 不暴露 HSV 参数。
 
-客户加载器没有执行初始化的全部范围与模型检查，不能将 `load_config()==0` 当成可以直接运行的保证。[配置适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp:27)、[客户加载器](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:162)。
+客户加载器没有执行初始化的全部范围与模型检查，不能将 `load_config()==0` 当成可以直接运行的保证。[配置适配](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_plugin.cpp)、[客户加载器](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)。
 
 ### 9.6 热更新与重建边界
 
@@ -1199,7 +1162,7 @@ area_ratio: 0.5
 | 文件内容变化 | 不会自动监听，需要宿主显式加载并更新/重建 |
 | HSV S/V 阈值 | 客户 DetectConfig 未提供字段 |
 
-更新是整体替换三个检测阈值，不是仅覆盖某个非默认字段。若只想改面积阈值，宿主仍需保留并传回当前置信度与 NMS 值。[更新实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp:138)。
+更新是整体替换三个检测阈值，不是仅覆盖某个非默认字段。若只想改面积阈值，宿主仍需保留并传回当前置信度与 NMS 值。[更新实现](/home/tronlong/lyp/code/edgevision/src/tasks/winch_ice/winch_ice_api.cpp)。
 
 ---
 
@@ -1317,9 +1280,9 @@ if (rc == 0) config.detect_config = next;
 在匹配的安装包环境中运行：
 
 ```bash
-./package_ice/bin/ice_replay \
-  package_ice/share/edgevision/configs/winch_ice.yaml \
-  input.ppm /tmp/ice_image/run
+./package_ice/bin/winch_ice_demo image \
+  --task package_ice/share/edgevision/configs/winch_ice.yaml \
+  --input input.ppm --out /tmp/ice_image/run
 ```
 
 依次核对返回状态、业务框是否正确、对象是否有效、surface 掩码和 snow 掩码。若框覆盖不到积雪，先处理定位问题；若框正确但暗雪漏计，再分析 HSV 候选和质量判断；若面积正确但 UI 数字错误，检查是否读取了 confidence 或无效比例。
@@ -1327,13 +1290,13 @@ if (rc == 0) config.detect_config = next;
 ### 11.4 场景四：相机及实时 UI 联调
 
 ```bash
-./package_ice/bin/winch_ice_demo \
+./package_ice/bin/winch_ice_demo camera \
   --task package_ice/share/edgevision/configs/winch_ice.yaml \
   --device /dev/video0 --width 1280 --height 720 \
   --frames 100 --out /tmp/ice_camera/run
 ```
 
-这是无窗口 CLI。实时显示使用单独构建的 `winch_ice_ui`；相机 JSON 负责实际设备和采集分辨率，算法 YAML 负责模型输入与阈值。二者通道应一致，不能将模型的 640×640 输入尺寸当成相机唯一可用分辨率。
+这是无窗口 CLI。实时显示使用启用 UI 后的 `winch_ice_demo ui`；相机 JSON 负责实际设备和采集分辨率，算法 YAML 负责模型输入与阈值。二者通道应一致，不能将模型的 640×640 输入尺寸当成相机唯一可用分辨率。
 
 ### 11.5 场景五：常见现象的定位顺序
 
@@ -1381,8 +1344,8 @@ if (rc == 0) config.detect_config = next;
 | 候选输出、NMS、对象数限制 | `WinchIcePlugin::decide()` |
 | 比例分子、分母、形态学 | `ice_measurement.cpp` |
 | MATCH 和报警定义 | `WinchIcePlugin::summarize()/publish()` |
-| 失败清理 | `reject_frame()/reject_call()`、客户 detect 异常处理 |
-| 宿主门控与 UI | `tools/ice_replay/host_gate.h`、`tools/winch_ice_ui/` |
+| 失败清理 | `reject_frame()/clear_frame_result()`、客户 detect 异常处理 |
+| 宿主门控与 UI | `tools/winch_ice_demo/host_gate.h`、`tools/winch_ice_demo/` |
 
 最近三条与接入直接相关的提交：
 
@@ -1391,8 +1354,11 @@ if (rc == 0) config.detect_config = next;
 | `d6b63ba` | 补全临时卷扬候选输出，明确对象存在与计量有效性的区别；替换模型 |
 | `4e193f3` | 增加冰雪诊断日志及成功帧窗口统计 |
 | `427a3a6` | 将公共 ErrorCode、ResultCode、AlertLevel 统一至 evs 命名空间 |
+| `32268ce`、`4bd3235` | 冰雪错误与配置校验、Logger等级统一 |
+| `2a12cf4`、`8b5fc79` | 检测失败统一清理、实例灰度缓冲复用 |
+| `e3e86d9` | 统一demo与回归测试，移除公共诊断头和旧插件fixture |
 
-本文依据截至 `427a3a6` 的实际实现。后续模型、候选含义、计量分母或接口变化时，应重新核对这些入口及测试，不能只根据功能名或旧板测记录推定行为。
+本文当前源码基线为 `e3e86d9`。后续模型、候选含义、计量分母或接口变化时，应重新核对这些入口及测试，不能只根据功能名或旧板测记录推定行为。
 
 ### 12.4 源码覆盖核对表
 

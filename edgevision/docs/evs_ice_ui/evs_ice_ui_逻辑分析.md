@@ -1,5 +1,7 @@
 # evs_ice_ui 逻辑核对
 
+> 当前统一demo的模式、线程和输出见[总体报告6.7](../edgevision分析报告.md#67-冰雪-demo-与-qt-quick-宿主)；本文保留旧版设计或设备检查，不能直接套用其源码路径和运行命令。
+
 > 历史记录：本文分析设备上的旧版二进制。新宿主的实现见[实现与板端验证](evs_ice_ui_实现与板端验证.md)，后续版本1.1的验证见[核验与优化](evs_ice_ui_核验与优化.md)。
 
 本次已通过 SSH 登录 192.168.2.127，以只读方式检查 `/home/hytop/l_evs/evs_ice_ui`、`evs_ice_cam`、`winch_ice.yaml`、`camera_config.json` 及库依赖。未启动或停止设备上的 UI、相机或检测程序，未修改设备文件及当前工程代码。
