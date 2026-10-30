@@ -1,10 +1,8 @@
 # EdgeVision 仓库深度分析报告
 
-> **固定源码基线**：`8aabec8f3c9a3eba0d80c77dd3de7223f320aae3`，核验日期：2026-10-30。
+> **固定源码基线**：`c383395e027b2277a2a9ca50d5400ff03000343d`，核验日期：2026-10-30。
 > 源码仓库：`/home/tronlong/lyp/code/edgevision`；核验分支：`refactor`，开始检查时 HEAD 等于目标提交，源码工作区干净。
-> 本文是对该提交的全面重核，替换上一版 `e3e86d9` 的现行架构、接口、图表与操作说明。仅更新本报告；资料目录的 AGENTS.md、其它专项报告和历史 SDK 不随之更新。
-
-这份报告先回答三个问题：**EdgeVision负责什么、三个功能现在做到哪一步、哪些结论已经验证**，再展开代码实现和复现方法。初次阅读可先看第一章、第四章和第七章；需要接入或排查时再进入对应细节。
+> 核验方式：`8aabec8` 全仓分析＋到 `c383395` 的全部增量核对；本轮重跑C++构建、安装与调用验证。
 
 **项目定位**：EdgeVision接收图像和起重机工况，返回人员、限位开关或卷扬冰雪的检测结果。相机采集、界面显示和实际执行报警由主控程序负责。
 
@@ -16,24 +14,24 @@
 | 高度限位 | 有重锤检测、穿孔判断和检测窗口 | 窗口最后一帧决定结论，之前各帧没有参与投票；基本臂条件也未落实 |
 | 卷扬冰雪 | 先找卷扬框，再按颜色粗估框内冰雪面积 | 启用所需的OpenCV后，当前源码编译失败；现场计量效果未验证 |
 
-**核验范围**：本次读了现行接口、核心处理、三组业务实现、构建、测试和示例，并执行了本机可用的构建与测试。没有运行真实NPU、模型或相机，因此报告不会把“源码有实现”写成“设备上已可用”。验证结果与命令集中在[第八章](#八编译构建体系)。
+**覆盖范围**：公共接口、预处理、RKNN推理与解码、三组业务、日志、构建、测试和示例。本轮新增2个提交、11个变更文件均已核对，算法实现未变。验证结果见[第八章](#八编译构建体系)，更新内容见[12.8](#128-本轮增量核验)；真实NPU、模型推理和相机未验证。
 
 | 你想了解什么 | 建议阅读顺序 |
 | --- | --- |
 | 先把项目看懂 | [第一章：项目与术语](#一仓库概述) → [4.1：库之间的分工](#41-整体分层) → [7.2：一帧处理过程](#72-cpu-单帧检测主链) |
 | 看三个功能的实现与缺口 | [5.5：人员](#55-人员检测库)、[5.6：限位](#56-高度限位库)、[5.7：冰雪](#57-卷扬冰雪库) |
-| 编写主控接入代码 | [第九章：输入输出约定](#九接口设计与数据契约) → [第十一章：调用示例](#十一典型接入与验证场景) |
+| 编写主控接入代码 | [11.7：业务库链接与部署](#117-业务共享库的链接与部署) → [11.1：最小调用](#111-场景一主机stub最小人员调用) → [第九章：输入输出约定](#九接口设计与数据契约) |
 | 自己重跑验证 | [8.3：C++构建与测试](#83-固定提交的本次构建验证)、[8.4：Python工具测试](#84-python工具测试与可复现环境) |
 | 判断目前能否交付、优先修哪里 | [12.1：问题及影响](#121-已确认问题与影响)、[12.3：建议顺序](#123-建议实施顺序) |
-| 查代码证据、旧版变化 | 对应段落的源码链接；[12.6：核查覆盖](#126-源码规模与核查覆盖)、[12.7：版本变化](#127-相对旧基线的变化) |
+| 查代码证据、旧版变化 | 对应段落的源码链接；[12.6：核查覆盖](#126-源码规模与核查覆盖)、[12.7：架构迁移](#127-相对旧基线的变化)、[12.8：本轮更新](#128-本轮增量核验) |
 
-阅读时区分五种结论：**本次实测**是实际执行所得；**源码确认**是读到实现；**推导风险**是从调用条件推出的影响；**历史记录**属于其它提交；**未验证**表示本次没有执行对应链路。源码相对路径均以仓库根为准，链接行号对应本报告固定提交，后续可用 `git show 8aabec8:<路径>` 复核。
+阅读时区分五种结论：**本次实测**是实际执行所得；**源码确认**是读到实现；**推导风险**是从调用条件推出的影响；**历史记录**属于其它提交；**未验证**表示本次没有执行对应链路。源码相对路径均以仓库根为准，链接行号对应本报告固定提交，后续可用 `git show c383395:<路径>` 复核。
 
 ## 一、仓库概述
 
 ### 1.1 产品定位与现行交付
 
-EdgeVision 是面向起重机安全检测的 C++17 同步算法库。宿主负责采集图像、装配工况、读取 YAML、调度实例和执行报警联锁；业务库把输入图像变成客户结构中的检测结果。当前正式推理实现只有 RKNN，主机调试用同一后端链接桩运行时。[构建入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:15)
+EdgeVision 是面向起重机安全检测的 C++17 同步算法库。宿主负责采集图像、装配工况、读取 YAML、调度实例和执行报警联锁；业务库把输入图像变成客户结构中的检测结果。当前正式推理实现只有 RKNN，主机调试用同一后端链接桩运行时。[构建入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:17)
 
 | 交付库／目标 | 功能号 | 公共入口 | 当前能力 |
 | --- | --- | --- | --- |
@@ -44,7 +42,7 @@ EdgeVision 是面向起重机安全检测的 C++17 同步算法库。宿主负�
 | `evs_tool` / `libevs_tool.so.1` | 无 | `Preprocessor`、`create_decoder()` | CPU 颜色转换、缩放、逆映射、浮点行到 `Target` |
 | `alog` / `libalog.so.1` 或 `libalog.a` | 无 | `alg_log_set_cb()` | 转发日志到宿主回调 |
 
-三个业务库均为独立共享库，通过普通 C++ 符号直接调用，不再是旧登记插件。`core` 负责推理、`tool` 负责预后处理是对外职责概括：`core` 内仍包含 `detection_rows.h` 与 `yolo_decode.h`，会做网格、DFL、筛选和 NMS，不能理解为只返回原始 SDK 张量。[核心实际编译单元](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:21)、[后端输出分流](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:435)
+三个业务库均为独立共享库，通过普通 C++ 符号直接调用，不再是旧登记插件。`core` 负责推理、`tool` 负责预后处理是对外职责概括：`core` 内仍包含 `detection_rows.h` 与 `yolo_decode.h`，会做网格、DFL、筛选和 NMS，不能理解为只返回原始 SDK 张量。[核心实际编译单元](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:23)、[后端输出分流](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:435)
 
 ### 1.2 先理解这些术语
 
@@ -71,7 +69,7 @@ EdgeVision 是面向起重机安全检测的 C++17 同步算法库。宿主负�
 4. **先判断调用是否成功，再读业务结果**：返回0后，分别看目标、测量值、最终判定和告警。调用成功并不等于识别到了目标，也不等于确认安全。
 5. **结束时释放**：调用 `release()`。更换模型也先释放，再重新初始化。
 
-同一检测器要持续复用并串行调用，限位窗口等状态才能跨帧保留。可直接编译的最小调用见[11.1](#111-场景一主机stub最小人员调用)。源码规模与旧版迁移表放在文末，初读无需先记提交历史。
+同一检测器要持续复用并串行调用，限位窗口等状态才能跨帧保留。最小调用见[11.1](#111-场景一主机stub最小人员调用)。
 
 ## 二、支持平台
 
@@ -86,7 +84,7 @@ EdgeVision 是面向起重机安全检测的 C++17 同步算法库。宿主负�
 | Python RKNN 探针 | 动态加载 `librknnrt`，直接执行单类 YOLOX | 未运行 NPU／相机 |
 | ONNX、QNN、旧 mock | 当前无相应 C++ 产品实现 | 不适用；入库 ONNX 不等于有执行入口 |
 
-顶层 core/tool 和业务库均显式 `SHARED`；`EVS_ALOG_STATIC` 只改变日志库，不恢复全静态产品。旧 `EVS_BACKEND`、`EVS_BUILD_SHARED`、`EVS_BUILD_TOOLS`、`EVS_WITH_GSTREAMER` 等开关不再控制现行构建。[顶层目标](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:31)、[业务目标](/home/tronlong/lyp/code/edgevision/business/person_detection/CMakeLists.txt:17)
+顶层 core/tool 和业务库均显式 `SHARED`；`EVS_ALOG_STATIC` 只改变日志库，不恢复全静态产品。旧 `EVS_BACKEND`、`EVS_BUILD_SHARED`、`EVS_BUILD_TOOLS`、`EVS_WITH_GSTREAMER` 等开关不再控制现行构建。[顶层目标](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:33)、[业务目标](/home/tronlong/lyp/code/edgevision/business/person_detection/CMakeLists.txt:17)
 
 ### 2.2 库与宿主的边界
 
@@ -102,7 +100,8 @@ edgevision/
 ├── include/evs/
 │   ├── types.h                     错误、结果枚举、相机打包、内部Target
 │   ├── infer_prepost.h             Frame、Preprocessor、Map、行decoder
-│   └── rknn_backend.h              公开RKNN后端
+│   ├── rknn_backend.h              公开RKNN后端
+│   └── evs_core_version.h          core/tool四段版本宏
 ├── src/
 │   ├── core/{preprocess,detection_decoder}.cpp
 │   └── backend/rknn/
@@ -130,7 +129,7 @@ edgevision/
 
 阅读次序建议：先看对应 `business/*/include/alg/*.h` 与 `alg_common.h`，沿同名 `.cpp` 进入模型调用，再按需要读 `rknn_backend.cpp` 的两条分流。只读 README 容易遗漏 core 内部后处理、客户相机字段和阈值校验的实际差异。
 
-目录中有少量旧注释：`infer_prepost.h` 的 `@file pipeline.h`、`VisionTask/detectPrepared`，顶层 CMake 的 model registry 描述，业务 CMake 的 `core/config_internal.h` 注释。它们不代表已删除类仍存在。[合并头注释](/home/tronlong/lyp/code/edgevision/include/evs/infer_prepost.h:2)
+`c383395` 已移除头注释中的 `VisionTask/detectPrepared`，并删除三组业务 CMake 中失效的 `../../src` 包含路径及 `core/config_internal.h` 注释。仍遗留 `infer_prepost.h` 的 `@file pipeline.h` 和顶层 CMake 的 model registry 描述；它们不代表已删除类仍存在。[合并头注释](/home/tronlong/lyp/code/edgevision/include/evs/infer_prepost.h:2)
 
 ## 四、核心架构设计
 
@@ -138,15 +137,34 @@ edgevision/
 
 ```mermaid
 flowchart TD
-    H[主控：提供图像和工况，接收结果] --> B[业务库：人员／高度限位／卷扬冰雪]
-    B --> T[evs_tool：预处理、检测框转换、坐标还原]
-    B --> C[evs_core：加载模型、推理、检测头解析]
-    C --> R[真实RKNN运行库 或 主机stub]
-    B --> O[OpenCV：穿孔和冰雪像素判断]
-    B --> A[ALOG：把日志交给主控]
-    T --> A
-    C --> A
+    HOST["主控：采集图像、同步工况、执行报警"]
+    subgraph BUSINESS["业务共享库：按功能选择"]
+        PERSON["person_detection<br/>三个人员Detector、区域策略"]
+        HEIGHT["height_limit<br/>重锤安装判断、检测窗口"]
+        SNOW["winch_snow<br/>卷扬候选、HSV面积判断"]
+    end
+    subgraph COMMON["公共处理库"]
+        TOOL["evs_tool<br/>预处理、行转Target、坐标逆映射"]
+        CORE["evs_core<br/>模型加载、RKNN调用、检测头解析"]
+    end
+    HOST --> PERSON
+    HOST --> HEIGHT
+    HOST --> SNOW
+    PERSON --> TOOL
+    HEIGHT --> TOOL
+    SNOW --> TOOL
+    PERSON --> CORE
+    HEIGHT --> CORE
+    SNOW --> CORE
+    CORE --> RT["librknnrt：板端真实运行库／主机stub"]
+    HEIGHT -. "启用穿孔判断" .-> CV["OpenCV：core、imgproc"]
+    SNOW -. "像素计量必需" .-> CV
+    BUSINESS -. "日志" .-> LOG["ALOG → 主控日志回调"]
+    TOOL -. "日志" .-> LOG
+    CORE -. "日志" .-> LOG
 ```
+
+图中实线为处理调用，虚线为辅助能力。三个业务库直接导出C++类，没有旧插件注册、自动发现或 `dlopen` 管理器；宿主按[11.7](#117-业务共享库的链接与部署)链接所需业务库。ELF依赖与日志两种链接方式见[8.1](#81-目标版本与链接)。
 
 业务对象自行持有 backend、预处理器、配置和跨帧状态。人员三个类共用 `PersonEngine`，但每个实例的模型和计数各自独立；限位、冰雪各自持有 decoder。`shared_ptr<RknnBackend>` 是持有方式，不再对应进程级模型缓存。[人员引擎](/home/tronlong/lyp/code/edgevision/business/person_detection/src/person_detection.cpp:313)
 
@@ -199,7 +217,7 @@ flowchart TD
 | 输入为空／短于模型元素数 | `NullPointer`／`InvalidImageSize` |
 | SDK 设置输入、运行、取输出失败 | `InferFailed (0x3001)` |
 
-`init_timeout_s` 被忽略，客户头中“约 60 秒超时”的承诺未落实为 deadline。`EVS_NPU_CORE_MASK` 可设置核亲和，但返回值未处理；这不是自动负载均衡或重试机制。
+`init_timeout_s` 仍被忽略；客户头现明确“初始化超时控制预留，当前实现未启用”，没有实际deadline。`EVS_NPU_CORE_MASK` 可设置核亲和，但返回值未处理；这不是自动负载均衡或重试机制。
 
 FLOAT32 输入将 uint8 乘 `EVS_RKNN_INPUT_SCALE`（默认 1.0）转为 float；其它输入统一按 UINT8 提交给 SDK，`pass_through=0`，由 runtime 处理转换。输出 `want_float=1`，量化反量化由 SDK 完成；当前代码没有显式审核输出类型／zero-point／scale，因此不能宣称做过完整量化契约校验。[输入设置](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:380)
 
@@ -375,7 +393,7 @@ flat6 仅做长度与阈值判断，不按 person 类过滤；`decode_person()` 
 
 `g_cb` 是无锁非 atomic 全局函数指针。并发注册／注销与 emit 有数据竞争，且检查与调用之间再次读取它。建议在启动阶段注册，工作线程全部停止后再注销；不要在回调里递归发相同日志，也不要抛异常。[回调状态](/home/tronlong/lyp/code/edgevision/third_party/alog/src/alog.cpp:14)
 
-从根工程构建时，默认共享 alog 保持一份回调状态；静态模式仅把 PIC 归档嵌入 core，tool 与业务从 core 解析日志符号。业务目录独立构建的fallback仍会查找并链接alog，没有同样的单份嵌入处理；若找到静态归档，或宿主再把另一份 `libalog.a` 装入自身，可能形成不同回调状态，需避免重复嵌入。[静态模式链接](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:53)、[独立业务构建分支](/home/tronlong/lyp/code/edgevision/business/person_detection/CMakeLists.txt:40)
+从根工程构建时，默认共享 alog 保持一份回调状态；静态模式仅把 PIC 归档嵌入 core，tool 与业务从 core 解析日志符号。业务目录独立构建的fallback仍会查找并链接alog，没有同样的单份嵌入处理；若找到静态归档，或宿主再把另一份 `libalog.a` 装入自身，可能形成不同回调状态，需避免重复嵌入。[静态模式链接](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:55)、[独立业务构建分支](/home/tronlong/lyp/code/edgevision/business/person_detection/CMakeLists.txt:38)
 
 ### 6.2 高度限位 C++ 图片示例
 
@@ -439,39 +457,72 @@ GUI要求参考图、测量图和内参尺寸一致；`person_detect.py` 的加�
 
 ### 7.1 客户初始化与配置装配
 
-```text
-宿主读取YAML／数据库 → 填业务Config
-  → Detector.initialize(config)
-  → 新建RknnBackend → 文件读取 → rknn_init／查询
-  → 确定输入尺寸 → 创建预处理／需要的decoder
-  → 可选warmup成功 → 提交initialized
+```mermaid
+flowchart TD
+    CFG["主控读取配置，填业务Config"] --> INIT["Detector.initialize"]
+    INIT --> READY{"已经初始化？"}
+    READY -- 是 --> KEEP["返回0，保留原配置"]
+    READY -- 否 --> CHECK["执行本模块的配置／能力检查"]
+    CHECK --> LOAD["新建后端、读模型、rknn_init、查询输入输出"]
+    LOAD --> SIZE["确定输入尺寸，配置预处理和所需decoder"]
+    SIZE --> WARM{"配置warmup？"}
+    WARM -- 否 --> OK["保存后端与配置，标记initialized"]
+    WARM -- 是 --> RUN["用空白张量执行对应推理通路"]
+    RUN -- 成功 --> OK
+    CHECK -- 失败 --> ERR["返回模块错误码，回滚未提交资源"]
+    LOAD -- 失败 --> ERR
+    SIZE -- 失败 --> ERR
+    RUN -- 失败 --> ERR
 ```
 
-客户库不负责YAML语法、配置热重载监听或相机配置映射。模型输出验证是否在初始化就发生，取决于是否warmup以及调用哪条后端通路；不能因 `initialize()==0` 就断定真实头格式正确。
+配置检查程度因模块而异：冰雪校验阈值、相机号并要求OpenCV，人员和限位的校验较弱。客户库不解析YAML，也不监听配置文件。输出格式验证取决于warmup与后端通路，详见5.2～5.3。
 
 ### 7.2 CPU 单帧检测主链
 
 ```mermaid
-flowchart LR
-    I[ImageData紧凑RGB或灰度] --> V[指针／尺寸／通道检查]
-    V --> G[灰度扩RGB或借用RGB]
-    G --> P[CPU缩放与letterbox]
-    P --> R[RKNN推理]
-    R --> D[头解码／浮点行]
-    D --> T[Target与原图逆映射]
-    T --> B[业务筛选／窗口／像素计量]
-    B --> O[业务Result]
+flowchart TD
+    I["主控调用detect：ImageData＋所需工况"] --> V{"已初始化且本路图像合法？"}
+    V -- 否 --> ERR["清公开结果，返回模块错误码"]
+    V -- 是 --> RGB["借用RGB／灰度扩展为RGB"]
+    RGB --> PRE["evs_tool：缩放、letterbox，保存逆映射参数"]
+    PRE --> API{"业务选择推理通路"}
+    API -- 人员 --> GENERIC["infer：RKNN＋通用检测头解析／NMS<br/>输出84列人员兼容行"]
+    API -- 限位／冰雪 --> ROWS["inferDetectionRows：RKNN＋显式单类YOLOX收行"]
+    GENERIC --> PERSON["rows_to_persons：提取类别0与正分目标"]
+    ROWS --> DEC["IDetectionDecoder：YOLOX行转Target"]
+    PERSON --> MAP["map_target_to_original：回到原图坐标"]
+    DEC --> MAP
+    MAP --> RULE{"执行本模块规则"}
+    RULE -- 人员 --> P["逐路完成并合并目标，执行区域策略"]
+    RULE -- 限位 --> H["选框、安装观察、更新窗口并按条件裁决"]
+    RULE -- 冰雪 --> S["候选分流、NMS、HSV计量与报警"]
+    P --> OUT["填业务Result，返回0"]
+    H --> OUT
+    S --> OUT
+    PRE -. "失败" .-> ERR
+    GENERIC -. "失败" .-> ERR
+    ROWS -. "失败" .-> ERR
+    S -. "对象数量超限等错误" .-> ERR
 ```
 
-客户公开框为像素左上点＋宽高；内部 `Target` 为归一化中心＋宽高。输入图不能预缩放到模型尺寸后仍声称是原图尺寸，否则结果映射与像素规则会错位。
+人员的空data路会跳过，所有路均空才拒绝；非空路非法或推理失败时整次返回错误。图中错误出口清公开结果，但限位已有窗口状态保留，见4.4。客户框为原图像素左上点＋宽高，内部 `Target` 为归一化中心＋宽高。
 
 ### 7.3 人员多路与告警链路
 
-```text
-逐路非空输入 → 居中RGB预处理 → infer()内部候选/NMS → 84列
-  → 类0正分 → shadow_input
-  → confidence筛选 → display_objects + persons
-  → distance全部未知 → 不进入区域 → ALERT_NONE
+```mermaid
+flowchart TD
+    INPUT["一次调用的2路或3路图像"] --> NEXT["取下一非空路"]
+    NEXT --> INFER["居中RGB预处理 → infer通用解码／NMS"]
+    INFER --> MAP["类别0正分框 → 映回原图"]
+    MAP --> SHADOW["加入shadow_input"]
+    MAP --> CONF{"达到业务置信度？"}
+    CONF -- 是 --> DISPLAY["加入display_objects与策略目标"]
+    CONF -- 否 --> MORE{"还有非空路？"}
+    DISPLAY --> MORE
+    MORE -- 是 --> NEXT
+    MORE -- 否 --> POLICY["合并目标，执行一次人员区域策略"]
+    POLICY --> UNKNOWN["当前distance全部为-1，不进入报警区域"]
+    UNKNOWN --> OUT["返回目标列表，ALERT_NONE"]
 ```
 
 当前没有“标定JSON→C++距离”的分支，没有输出路号或跨路跟踪。目标展示能工作与安全区域判定能工作是两项独立能力，当前只具备前一项源码通路。
@@ -494,14 +545,22 @@ flowchart TD
 
 ### 7.5 冰雪候选与计量分流
 
-```text
-单类YOLOX全部行 → 映回／数值检查／像素裁剪
-  ├─ 合法非零像素候选 → snow_detections（含低分／重复）
-  └─ 正分过阈值 → NMS → 超2个整帧失败
-      → 小框／交叠／暗或均白观测失效
-      → HSV矩形框比例
-      → 任一有效比例过阈值报警
-      → 仅总对象数=1且有效时公开snow_ratio
+```mermaid
+flowchart TD
+    ROW["单类YOLOX行 → 原图逆映射／数值检查／像素裁剪"]
+    ROW --> CAND["合法非零像素框 → snow_detections<br/>保留低分、零分和重复"]
+    ROW --> FILTER["正分且达到业务置信度 → NMS"]
+    FILTER --> COUNT{"业务对象超过2个？"}
+    COUNT -- 是 --> ERR["整帧OutOfRange，清结果"]
+    COUNT -- 否 --> VALID["逐对象检查小框、交叠、暗或均白"]
+    VALID -- 有效 --> HSV["HSV阈值＋形态学，计算矩形框比例"]
+    VALID -- 无效 --> INVALID["内部比例-1，不参与报警"]
+    HSV --> ALARM["任一有效对象比例达到阈值 → ALERT_WARN"]
+    HSV --> RATIO["仅总对象数为1且有效时，公开snow_ratio"]
+    CAND --> OUT["成功结果：候选列表、报警、可用时的比例"]
+    ALARM --> OUT
+    RATIO --> OUT
+    INVALID --> OUT
 ```
 
 该流程当前受 OpenCV 编译错误阻断。图示描述源码意图，不作为本次运行成功证据。
@@ -520,7 +579,11 @@ detect总时间：图像检查＋预处理＋backend计时＋业务判定＋日�
 
 ### 8.1 目标、版本与链接
 
-根项目、core/tool/alog版本为1.0.0，三业务为独立四段1.0.0.0，SONAME均为1。业务版本宏位于各自 `<name>_version.h`，须人工同步CMake；它们是编译期常量，没有统一的运行时版本查询或旧插件ABI验证。[版本头示例](/home/tronlong/lyp/code/edgevision/business/person_detection/include/alg/person_detection_version.h:14)
+根项目及core/tool版本现为四段 **1.0.0.0**，三业务各自独立、当前也为1.0.0.0；第三方alog仍为1.0.0。共享库SONAME主版本均为1。core/tool的实际文件由 `.so.1.0.0` 改为 `.so.1.0.0.0`，链接名仍为 `libevs_core.so.1`、`libevs_tool.so.1`；本次安装已核对这两组链接。[根版本与库属性](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:3)
+
+新增 `evs/evs_core_version.h` 随安装头交付，提供 `EVS_CORE_VERSION_MAJOR/MINOR/PATCH/REVISION`、`EVS_CORE_VERSION_STRING` 和 `EVS_CORE_VERSION_HEX`；当前字符串为 `"1.0.0.0"`，数值为 `0x01000000`。tool共用该版本。三个业务版本宏仍位于各自 `<name>_version.h`；各版本头须人工同步对应CMake。[core版本头](/home/tronlong/lyp/code/edgevision/include/evs/evs_core_version.h:14)、[业务版本头](/home/tronlong/lyp/code/edgevision/business/person_detection/include/alg/person_detection_version.h:14)
+
+这些宏表示**宿主编译时使用的头文件版本**。库没有运行时版本查询函数，实际加载的so版本须核对部署文件。
 
 默认产物在根build的core/tool、`business/<库>/` 的业务库、`third_party/alog/` 的日志、`third_party/rknn_stub/` 的桩runtime。不能假设所有so原地生成于build根目录。业务库直接引用构造／检测符号，不再需要旧 `--whole-archive` 或仅为保留登记而使用 `--no-as-needed`。
 
@@ -546,32 +609,40 @@ GNU/Linux业务共享库使用 `--no-undefined`。core显式不写编译机SDK R
 | `EVS_OPENCV_INCLUDE/CORE/IMGPROC` | 三个**环境变量**同时给出时替代find_package |
 | `CLANG_FORMAT` | 指定检查程序；没有可执行程序就不创建check-format |
 
-任一 RKNN_API_* 有值即进入真实SDK分支；缺库或头目录配置失败。三个值全部未设置时自动用stub，并打印 `No RKNN SDK given`。stub只保证SDK接口存在，不检查模型内容；后端仍要求路径存在且文件非空。[SDK选择](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:82)
+任一 RKNN_API_* 有值即进入真实SDK分支；缺库或头目录配置失败。三个值全部未设置时自动用stub，并打印 `No RKNN SDK given`。stub只保证SDK接口存在，不检查模型内容；后端仍要求路径存在且文件非空。[SDK选择](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:84)
 
 旧 `EVS_BACKEND=mock/x86/onnx` 不会切换运行时；旧 `EVS_BUILD_SHARED=OFF` 也不会产生core／业务静态归档。继续使用旧命令即使配置结束，也可能只是带未使用变量的默认stub构建。
 
 ### 8.3 固定提交的本次构建验证
 
-环境为 Linux x86_64、GNU C/C++13.3.0、CMake3.28.3，系统C++ OpenCV4.6.0。所有CMake构建、CTest临时模型和安装均在 `/tmp`；未修改源码来获得通过。clang-format未找到，所以没有运行风格检查，也不能说它通过。
+环境：Linux x86_64、GNU C/C++13.3.0、CMake3.28.3、C++ OpenCV4.6.0。源码未修改；未安装clang-format，未运行风格检查。
 
-先看本次验证结果，再按下面各小节重跑命令：
+下面的复现命令从源码仓库外的可写目录执行。先设置源码和工作目录，确认HEAD为 `c383395`；构建与安装目录均由命令重新生成，无需保留核验时的文件：
 
-| 验证项 | 结果 | 不能据此推出什么 |
+```bash
+EVS_SRC=/home/tronlong/lyp/code/edgevision
+EVS_WORK="$PWD/edgevision-work-c383395"
+mkdir -p "$EVS_WORK"
+git -C "$EVS_SRC" rev-parse --short HEAD
+```
+
+以下均为 `c383395` 的本轮结果：
+
+| 验证项 | 结果 | 验证范围 |
 | --- | --- | --- |
-| 默认构建，无OpenCV、共享日志 | 构建成功，CTest 4/4 | 没有执行真实模型，也没有执行冰雪计量 |
-| 无OpenCV、静态日志 | 构建成功，CTest 4/4 | 这只改变日志链接，业务库仍是共享库 |
-| OpenCV＋静态日志 | 全量编译失败；其它三个测试定向运行3/3通过 | 不能写成OpenCV整库通过，也未验证有目标穿孔 |
-| 安装与外部最小调用 | 两种安装成功，人员空结果调用成功 | 安装目录未带runtime，运行仍需另行配置 |
-| NV12对照与独立限位示例 | 复现偏色；示例编译失败 | 不能把它们归为真实模型精度问题 |
-| Python标定与桌面工具 | 74/74，环境和命令见8.4 | 不代表真实相机、NPU或Windows包通过 |
+| 默认构建，无OpenCV、共享日志 | 构建成功，CTest 4/4 | 主机stub、空目标和错误路径 |
+| 无OpenCV、静态日志 | 构建成功，CTest 4/4 | 日志嵌入core；业务库仍为共享库 |
+| OpenCV＋静态日志 | 全量编译失败；其它三个测试定向3/3通过 | 限位穿孔代码已编译，未执行有目标分类；冰雪未编译通过 |
+| 安装与外部最小调用 | 两种安装成功，人员空结果调用成功 | 安装内容、动态依赖、客户头与库调用 |
+| NV12对照与独立限位示例 | 复现偏色；示例编译失败 | 转色数值对照、独立示例构建 |
 
 #### 8.3.1 默认配置：构建与CTest 4/4
 
 ```bash
-cmake -S /home/tronlong/lyp/code/edgevision \
-  -B /tmp/edgevision_8aabec8_audit/default -DCMAKE_BUILD_TYPE=Release
-cmake --build /tmp/edgevision_8aabec8_audit/default -j4
-ctest --test-dir /tmp/edgevision_8aabec8_audit/default --output-on-failure
+cmake -S "$EVS_SRC" \
+  -B "$EVS_WORK/build/default" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$EVS_WORK/build/default" -j4
+ctest --test-dir "$EVS_WORK/build/default" --output-on-failure
 ```
 
 配置明确使用vendored stub。`test_status`、`test_winch_snow`、`test_height_limit`、`test_person_detection`全部通过。无OpenCV的snow测试主要验证合法配置返回NotSupported；它没有执行HSV检测。限位覆盖第10个空目标帧返回Missing+WARN；人员覆盖空路／全空路、空结果与释放。[测试入口](/home/tronlong/lyp/code/edgevision/tests/CMakeLists.txt:6)
@@ -581,11 +652,11 @@ stub固定640×640×3 NHWC UINT8，单输出 `[1,8400,6]`、全零float分数；
 #### 8.3.2 静态日志：构建与CTest 4/4
 
 ```bash
-cmake -S /home/tronlong/lyp/code/edgevision \
-  -B /tmp/edgevision_8aabec8_audit/static_alog \
+cmake -S "$EVS_SRC" \
+  -B "$EVS_WORK/build/static_alog" \
   -DCMAKE_BUILD_TYPE=Release -DEVS_ALOG_STATIC=ON
-cmake --build /tmp/edgevision_8aabec8_audit/static_alog -j4
-ctest --test-dir /tmp/edgevision_8aabec8_audit/static_alog --output-on-failure
+cmake --build "$EVS_WORK/build/static_alog" -j4
+ctest --test-dir "$EVS_WORK/build/static_alog" --output-on-failure
 ```
 
 四项通过。`readelf`确认core不再依赖libalog.so，`nm -D`确认core导出 `alg_log_set_cb/alg_log_emit`。这是**静态日志配置**，core/tool/业务仍是共享库，不能记作“纯静态构建”。
@@ -593,10 +664,10 @@ ctest --test-dir /tmp/edgevision_8aabec8_audit/static_alog --output-on-failure
 #### 8.3.3 OpenCV：全量编译失败，定向子集3/3
 
 ```bash
-cmake -S /home/tronlong/lyp/code/edgevision \
-  -B /tmp/edgevision_8aabec8_audit/opencv \
+cmake -S "$EVS_SRC" \
+  -B "$EVS_WORK/build/opencv" \
   -DCMAKE_BUILD_TYPE=Release -DEVS_WITH_OPENCV=ON -DEVS_ALOG_STATIC=ON
-cmake --build /tmp/edgevision_8aabec8_audit/opencv -j4
+cmake --build "$EVS_WORK/build/opencv" -j4
 ```
 
 配置通过，编译失败于 `business/winch_snow/src/ice_measurement.h:50`：
@@ -609,26 +680,26 @@ error: ‘kSnowRatioUnknown’ was not declared in this scope
 在同一原始源码树中定向构建其它三个测试：
 
 ```bash
-cmake --build /tmp/edgevision_8aabec8_audit/opencv \
+cmake --build "$EVS_WORK/build/opencv" \
   --target test_height_limit test_person_detection test_status -j4
-ctest --test-dir /tmp/edgevision_8aabec8_audit/opencv \
+ctest --test-dir "$EVS_WORK/build/opencv" \
   -R 'test_(status|height_limit|person_detection)$' --output-on-failure
 ```
 
-结果3/3。限位穿孔源码已编译进库，但stub无框，未真正执行有ROI的穿孔分类；全量四项测试与HSV能力仍未验证。没有通过临时修改源代码绕过冰雪错误。
+结果3/3。stub无框，未执行有ROI的穿孔分类；冰雪测试与HSV计量未运行。
 
 #### 8.3.4 安装、动态依赖与外部调用
 
 ```bash
-cmake --install /tmp/edgevision_8aabec8_audit/default \
-  --prefix /tmp/edgevision_8aabec8_audit/install_default
-cmake --install /tmp/edgevision_8aabec8_audit/static_alog \
-  --prefix /tmp/edgevision_8aabec8_audit/install_static_alog
+cmake --install "$EVS_WORK/build/default" \
+  --prefix "$EVS_WORK/sdk/default"
+cmake --install "$EVS_WORK/build/static_alog" \
+  --prefix "$EVS_WORK/sdk/static_alog"
 ```
 
-两种安装成功。按普通文件／符号链接分别计数为38和36：包含三个业务库、core/tool、alog、客户与底层头、版本头、五份业务YAML和四份Markdown。差异来自共享alog的三个文件／链接与静态归档的一个文件；安装清单有重复安装alog的记录，但目录计数按实际路径去重。
+两种安装成功。按普通文件／符号链接分别计数为39和37：包含三个业务库、core/tool、alog、客户与底层头、版本头、五份业务YAML和四份Markdown。相对 `8aabec8` 均新增一个core版本头；两种配置之间的差异来自共享alog的三个文件／链接与静态归档的一个文件。安装清单有重复安装alog的记录，目录计数按实际路径去重。
 
-**未安装**模型、examples、测试、runtime／stub以及CMake导出包。将LD_LIBRARY_PATH只指向安装lib，本次 `ldd libevs_core.so` 仍显示 `librknnrt.so => not found`；因此主机安装目录本身不是完整可运行SDK。板端真实runtime另行部署，主机复现另加build内stub路径。[安装集合](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:122)
+**未安装**模型、examples、测试、runtime／stub以及CMake导出包。将LD_LIBRARY_PATH只指向安装lib，本次 `ldd libevs_core.so` 仍显示 `librknnrt.so => not found`；因此主机安装目录本身不是完整可运行SDK。板端真实runtime另行部署，主机复现另加build内stub路径。[安装集合](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:124)
 
 使用安装头／库编译11.1的独立人员调用，显式补stub运行路径后输出：
 
@@ -638,9 +709,11 @@ status=0 display=0 shadow=0 alert=0 camera=0xffffffff
 
 这同时确认当前人员成功结果未填写相机字段，不能据公共打包函数推测其已实现。
 
+安装头的版本探针编译通过，四个分量与 `EVS_CORE_VERSION_HEX == 0x01000000` 断言成立，打印 `1.0.0.0 0x1000000`。
+
 #### 8.3.5 NV12探针与独立示例
 
-探针位于 `/tmp/edgevision_8aabec8_audit/nv12_probe.cpp`，直接链接本次默认evs_tool和系统OpenCV。配置2×2、禁letterbox，NV12为 `[100,100,100,100,255,128]`；本次输出：
+NV12探针配置为2×2、禁letterbox，输入 `[100,100,100,100,255,128]`，对比首像素。本次输出：
 
 ```text
 rc=0 evs=255,0,255 opencv=98,48,255
@@ -648,35 +721,79 @@ rc=0 evs=255,0,255 opencv=98,48,255
 
 参考调用为 `cv::cvtColor(..., cv::COLOR_YUV2RGB_NV12)`。探针对比的是首像素，避开最后行列填灰边界；与源码查表错误相互支持，不是量化或模型误差。
 
-高度限位独立示例把已构建的core/tool/height so暂存于 `/tmp/edgevision_8aabec8_example_libs` 后运行：
+探针完整源码如下，保存为 `$EVS_WORK/nv12_probe.cpp`：
+
+```cpp
+#include <iostream>
+#include <vector>
+#include <opencv2/imgproc.hpp>
+#include "evs/infer_prepost.h"
+
+int main() {
+    uint8_t pixels[] = {100, 100, 100, 100, 255, 128};
+    evs::Frame frame;
+    frame.width = frame.height = frame.stride = 2;
+    frame.format = evs::PixelFormat::NV12;
+    frame.data = pixels;
+    evs::PreprocessConfig cfg;
+    cfg.input_width = cfg.input_height = 2;
+    cfg.letterbox = false;
+    cfg.target_format = evs::PixelFormat::RGB;
+    evs::Preprocessor pre;
+    if (!pre.configure(cfg)) return 1;
+    std::vector<uint8_t> out;
+    evs::PreprocessMap map;
+    const auto rc = pre.run(frame, out, map);
+    if (rc != 0) return 2;
+    cv::Mat source(3, 2, CV_8UC1, pixels), reference;
+    cv::cvtColor(source, reference, cv::COLOR_YUV2RGB_NV12);
+    const auto rgb = reference.at<cv::Vec3b>(0, 0);
+    std::cout << "rc=" << rc << " evs="
+              << int(out[0]) << ',' << int(out[1]) << ',' << int(out[2])
+              << " opencv=" << int(rgb[0]) << ',' << int(rgb[1])
+              << ',' << int(rgb[2]) << '\n';
+}
+```
+
+完成默认安装且系统具备OpenCV开发包后编译运行：
 
 ```bash
-cmake -S /home/tronlong/lyp/code/edgevision/examples/height_limit \
-  -B /tmp/edgevision_8aabec8_height_example \
-  -DEVOS_LIB_DIR=/tmp/edgevision_8aabec8_example_libs -DEVS_ALOG_STATIC=ON
-cmake --build /tmp/edgevision_8aabec8_height_example -j4
+c++ -std=c++17 "$EVS_WORK/nv12_probe.cpp" \
+  -I"$EVS_WORK/sdk/default/include" -L"$EVS_WORK/sdk/default/lib" \
+  -Wl,-rpath-link,"$EVS_WORK/sdk/default/lib" \
+  -levs_tool $(pkg-config --cflags --libs opencv4) -o "$EVS_WORK/nv12_probe"
+env LD_LIBRARY_PATH="$EVS_WORK/sdk/default/lib" "$EVS_WORK/nv12_probe"
+```
+
+高度限位独立示例需要将已构建的core/tool/height so放在同一目录。8.3.3的定向构建完成后执行：
+
+```bash
+mkdir -p "$EVS_WORK/example-libs"
+cp -a "$EVS_WORK/build/opencv"/libevs_core.so* \
+  "$EVS_WORK/build/opencv"/libevs_tool.so* \
+  "$EVS_WORK/build/opencv/business/height_limit"/libheight_limit.so* \
+  "$EVS_WORK/example-libs/"
+cmake -S "$EVS_SRC/examples/height_limit" \
+  -B "$EVS_WORK/build/height-example" \
+  -DEVOS_LIB_DIR="$EVS_WORK/example-libs" -DEVS_ALOG_STATIC=ON
+cmake --build "$EVS_WORK/build/height-example" -j4
 ```
 
 配置成功，编译缺 `alg/alog.h`，未生成或执行示例。这与根构建的冰雪错误是两个独立阻断。
 
 ### 8.4 Python工具测试与可复现环境
 
-普通Python3.12.3环境缺cv2／Tk，使用本机已有临时依赖：`/tmp/calibration_ci_python_site`（OpenCV4.10.0、NumPy2.1.3、Pillow10.4.0）与 `/tmp/calibration_ci_python_tk`（Tk8.6）。未新安装系统依赖；C++ OpenCV4.6和Python OpenCV4.10是两套环境。
+**原测试提交为 `8aabec8`**；此后Python代码、依赖清单和测试未变，本轮未重跑。原环境为Python3.12.3、OpenCV4.10.0、NumPy2.1.3、Pillow10.4.0、Tk8.6，在Linux虚拟显示下完成 **74/74**。
 
-从源码 `examples/person_detection_py/code` 运行：
+复现时准备Python虚拟环境，按源码 `requirements.txt` 安装依赖；Tk、Xvfb由系统提供。确认 `import cv2, numpy, PIL, tkinter` 成功后，在源码目录执行：
 
 ```bash
-cd /home/tronlong/lyp/code/edgevision/examples/person_detection_py/code
-env PYTHONDONTWRITEBYTECODE=1 \
-  PYTHONPATH=/tmp/calibration_ci_python_site:/tmp/calibration_ci_python_tk/usr/lib/python3.12:/tmp/calibration_ci_python_tk/usr/lib/python3.12/lib-dynload \
-  LD_LIBRARY_PATH=/tmp/calibration_ci_python_tk/usr/lib \
-  xvfb-run -a python3 -m unittest -v \
+cd "$EVS_SRC/examples/person_detection_py/code"
+PYTHONDONTWRITEBYTECODE=1 xvfb-run -a python3 -m unittest -v \
   test_desktop test_ground test_calibration test_camera
 ```
 
-结果 **Ran 74 tests in 6.251s / OK**，覆盖几何、读写、隐藏Tk窗口和模拟相机生命周期。首次缺少BLT库的导入失败在补LD_LIBRARY_PATH后消除，不归为业务失败；最终74项通过。临时依赖目录不保证长期保留，换机器应按requirements与系统Tk准备环境。
-
-未运行真实相机、真实RKNN、Windows打包、自检EXE或精度评测，也未验收Windows中文字体和视觉排版。该结果不能证明Python探针的模型推理，更不能补足C++人员告警缺口。
+覆盖几何、读写、隐藏Tk窗口和模拟相机生命周期；未运行真实相机／RKNN、Windows打包或现场精度测试。
 
 ### 8.5 交叉编译与板端部署
 
@@ -688,13 +805,13 @@ env PYTHONDONTWRITEBYTECODE=1 \
 export EVS_CC=/path/to/aarch64-linux-gnu-gcc
 export EVS_CXX=/path/to/aarch64-linux-gnu-g++
 export EVS_SYSROOT=/path/to/target/sysroot
-cmake -S /home/tronlong/lyp/code/edgevision \
-  -B /tmp/edgevision_8aabec8_aarch64 \
-  -DCMAKE_TOOLCHAIN_FILE=/home/tronlong/lyp/code/edgevision/cmake/aarch64-linux-gnu.toolchain.cmake \
+cmake -S "$EVS_SRC" \
+  -B "$EVS_WORK/build/aarch64" \
+  -DCMAKE_TOOLCHAIN_FILE="$EVS_SRC/cmake/aarch64-linux-gnu.toolchain.cmake" \
   -DBUILD_TESTING=OFF \
   -DRKNN_API_LIB=/path/to/aarch64/librknnrt.so \
   -DRKNN_API_INCLUDE_DIR=/path/to/rknn/include
-cmake --build /tmp/edgevision_8aabec8_aarch64 \
+cmake --build "$EVS_WORK/build/aarch64" \
   --target person_detection height_limit winch_snow -j4
 ```
 
@@ -704,11 +821,11 @@ cmake --build /tmp/edgevision_8aabec8_aarch64 \
 
 GitLab流水线使用Debian bookworm，安装cmake/make/g++/clang-format，build产物保留1小时，test阶段执行CTest与check-format。它没有安装OpenCV、不跑Python、不构建独立示例、不调用真实SDK或设备，因此会漏掉本次两个编译阻断以及有目标业务错误。[CI](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:1)
 
-格式检查仍扫描旧 `common/` 和 `spec/examples/`，未覆盖新 `third_party/alog` 或当前 `examples/height_limit` 的C++，stub头也不在仅`.c`的glob中；“全仓风格检查”并不等于所有现行源码已纳入。本机因无clang-format没有该目标，未尝试修改环境或格式化源码。[检查文件集合](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:143)
+格式检查仍扫描旧 `common/` 和 `spec/examples/`，未覆盖新 `third_party/alog` 或当前 `examples/height_limit` 的C++，stub头也不在仅`.c`的glob中；“全仓风格检查”并不等于所有现行源码已纳入。本机因无clang-format没有该目标，未尝试修改环境或格式化源码。[检查文件集合](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:145)
 
 ### 8.7 历史测试与板端记录的使用限制
 
-上一版 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为8aabec8保证。
+上一版 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为当前 `c383395` 保证。
 
 本报告保留历史基线和变更对照以解释迁移；旧截图、Base64架构图、过时命令及逐次历史结果不再置于现行实现正文。旧SDK和 `archives/` 可用于历史追溯，不能作为本提交二进制。若需重用旧结论，必须同时复核提交、模型SHA、设备、runtime、预处理与宿主版本。
 
@@ -831,30 +948,34 @@ static void host_log(int level, const char* tag, const char* file,
 
 算法库输出的是观测与判断，不负责执行联锁、保持报警、恢复策略或传感器故障处置。`ALERT_NONE` 可表示无对象、未知距离、未知姿态、计量无效或窗口未结束，不能一律解释为确认安全。人员当前甚至所有正常识别都不能进入区域告警，必须在正式接入前解决。
 
-头文件中的≤1秒、≤15秒、≥1fps、约60秒初始化超时是需求／说明，当前没有相应强制执行与本次硬件验收。超时、SDK卡死、低帧率、时戳倒退、相机离线后的主控行为须由产品定义并验证。
+头文件中的≤1秒、≤15秒、≥1fps是需求／说明，当前没有相应强制执行与本次硬件验收。五处初始化注释已由“约60秒返回Timeout”改为“超时控制预留，当前实现未启用”；这次是说明纠正，没有增加超时机制。SDK卡死、低帧率、时戳倒退、相机离线后的主控行为须由产品定义并验证。[初始化说明](/home/tronlong/lyp/code/edgevision/business/height_limit/include/alg/height_limit.h:108)
 
 ## 十一、典型接入与验证场景
 
 ### 11.1 场景一：主机stub最小人员调用
 
-以下程序在本次默认安装头／库下已编译运行。**只用于主机stub**：特意创建非空占位模型文件；真实RKNN绝不能用这个占位文件，应换成经核验的真实模型。
+把以下程序保存为宿主工程的 `main.cpp`。模型路径从命令行传入，库由11.7的CMake链接。该调用已用默认安装头／库和stub验证，输出成功空结果；真实人员模型适配见11.2。
 
 ```cpp
 #include <cstdint>
-#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <vector>
 #include "alg/person_detection.h"
 
-int main() {
-    std::ofstream("/tmp/edgevision_8aabec8_audit/example.rknn",
-                  std::ios::binary) << "stub";
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "usage: evs_host MODEL_PATH\n";
+        return 1;
+    }
     evs::person::PersonNearLoadConfig config;
-    config.model_config.Model_path =
-        "/tmp/edgevision_8aabec8_audit/example.rknn";
+    config.model_config.Model_path = argv[1];
     evs::person::NearLoadDetector detector;
-    if (detector.initialize(config) != 0) return 1;
+    const auto init_status = detector.initialize(config);
+    if (init_status != 0) {
+        std::cerr << "initialize=0x" << std::hex << init_status << '\n';
+        return 2;
+    }
 
     std::vector<uint8_t> pixels(64 * 64 * 3, 128);
     evs::ImageData image;
@@ -870,31 +991,21 @@ int main() {
     evs::person::PersonNearLoadResult result;
     const auto status =
         detector.detect(image, absent, absent, condition, result);
+    if (status != 0) {
+        std::cerr << "detect=0x" << std::hex << status << '\n';
+        return 3;
+    }
     std::cout << "status=" << status
               << " display=" << result.display_objects.size()
               << " shadow=" << result.shadow_input.size()
               << " alert=" << static_cast<int>(result.alert_level)
               << " camera=0x" << std::hex << result.camera_channel << '\n';
     detector.release();
-    return status == 0 ? 0 : 2;
+    return 0;
 }
 ```
 
-保存为 `/tmp/edgevision_8aabec8_audit/minimal_person.cpp`，先完成8.3.1与8.3.4，再执行：
-
-```bash
-c++ -std=c++17 /tmp/edgevision_8aabec8_audit/minimal_person.cpp \
-  -I/tmp/edgevision_8aabec8_audit/install_default/include \
-  -L/tmp/edgevision_8aabec8_audit/install_default/lib \
-  -L/tmp/edgevision_8aabec8_audit/default/third_party/rknn_stub \
-  -Wl,-rpath-link,/tmp/edgevision_8aabec8_audit/install_default/lib \
-  -Wl,-rpath-link,/tmp/edgevision_8aabec8_audit/default/third_party/rknn_stub \
-  -lperson_detection -o /tmp/edgevision_8aabec8_audit/minimal_person
-env LD_LIBRARY_PATH=/tmp/edgevision_8aabec8_audit/install_default/lib:/tmp/edgevision_8aabec8_audit/default/third_party/rknn_stub \
-  /tmp/edgevision_8aabec8_audit/minimal_person
-```
-
-预期成功空结果，无告警，相机字段未知。它验证生命周期与调用方式，不评价模型或区域报警精度。
+无图像的路传空 `ImageData`；实际图像缓冲保持到 `detect()` 返回。告警读取 `alert_level`，返回值只表示调用是否成功。完整编译、运行命令见11.7。
 
 ### 11.2 场景二：接入真实人员模型
 
@@ -926,11 +1037,113 @@ env LD_LIBRARY_PATH=/tmp/edgevision_8aabec8_audit/install_default/lib:/tmp/edgev
 
 增加参数时保证它确实参与计算，并让非法更新不改变旧状态。公开结果应区分检测存在性、计量有效性和报警，提前决定多路来源标记与未知值。构建验证须覆盖OpenCV、共享／静态日志、安装消费者以及真实模型至少一种正例。
 
+### 11.7 业务共享库的链接与部署
+
+旧版的“插件库”现为三个直接链接的业务共享库。宿主包含客户头、链接所需业务库、创建Detector并调用接口；当前无注册入口、插件目录扫描或 `dlopen` 加载流程。
+
+| 接入功能 | 包含的客户头 | 业务链接目标／库 | 创建的对象 |
+| --- | --- | --- | --- |
+| 人员三功能 | `alg/person_detection.h` | `person_detection` / `libperson_detection.so` | `evs::person::NearLoadDetector`、`UnderLoadDetector`、`UnderBoomDetector` |
+| 高度限位 | `alg/height_limit.h` | `height_limit` / `libheight_limit.so` | `evs::height_limit::Detector` |
+| 卷扬冰雪 | `alg/winch_snow.h` | `winch_snow` / `libwinch_snow.so` | `evs::winch_snow::Detector` |
+
+各检测器使用自己的Config和Result；下面类型名沿用上表对应命名空间，`condition` 为 `evs::WorkingCondition`：
+
+| 检测器 | 初始化配置 | 结果类型 | 检测调用 |
+| --- | --- | --- | --- |
+| `NearLoadDetector` | `PersonNearLoadConfig` | `PersonNearLoadResult` | `detect(boom, left, right, condition, result)` |
+| `UnderLoadDetector` | `PersonUnderLoadConfig` | `PersonUnderLoadResult` | `detect(left, right, condition, result)` |
+| `UnderBoomDetector` | `PersonUnderBoomConfig` | `PersonUnderBoomResult` | `detect(left, right, condition, result)` |
+| 限位 `Detector` | `LimitStatusConfig` | `LimitStatusResult` | `detect(image, condition, result)` |
+| 冰雪 `Detector` | `WinchSnowConfig` | `WinchSnowResult` | `detect(image, result)` |
+
+公共依赖为core/tool及日志运行库，真实推理另需同架构 `librknnrt.so`。正式冰雪要求OpenCV，限位有框安装判断也要启用OpenCV；当前冰雪编译错误见8.3.3。
+
+**方式一：宿主与源码一起构建。** 在宿主 `CMakeLists.txt` 中加入以下内容；`main.cpp` 可用11.1的程序。后端、OpenCV和日志选项仍按第八章设置。
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(evs_host LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(EDGEVISION_SOURCE_DIR "" CACHE PATH "EdgeVision source directory")
+add_subdirectory("${EDGEVISION_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/edgevision")
+add_executable(evs_host main.cpp)
+target_link_libraries(evs_host PRIVATE person_detection evs_core evs_tool)
+```
+
+配置时传 `-DEDGEVISION_SOURCE_DIR="$EVS_SRC"`。需要其它功能时将 `person_detection` 换成或追加 `height_limit`、`winch_snow`，并改用对应客户接口。该方式直接使用CMake目标，不需要旧版整库保留或静态登记。
+
+**方式二：链接已安装SDK。** SDK包含 `include/`、`lib/`、配置和说明；当前没有导出的CMake包，宿主须显式寻找头和库。与11.1的 `main.cpp` 放在同一宿主目录的完整 `CMakeLists.txt` 如下：
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(evs_host LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(EDGEVISION_SDK "" CACHE PATH "Installed EdgeVision SDK directory")
+set(EDGEVISION_RUNTIME_DIR "" CACHE PATH "Directory containing librknnrt.so")
+
+find_library(EVS_PERSON_LIB NAMES person_detection
+    PATHS "${EDGEVISION_SDK}/lib" NO_DEFAULT_PATH)
+find_library(EVS_CORE_LIB NAMES evs_core
+    PATHS "${EDGEVISION_SDK}/lib" NO_DEFAULT_PATH)
+find_library(EVS_TOOL_LIB NAMES evs_tool
+    PATHS "${EDGEVISION_SDK}/lib" NO_DEFAULT_PATH)
+if(NOT EXISTS "${EDGEVISION_SDK}/include/alg/person_detection.h"
+   OR NOT EVS_PERSON_LIB OR NOT EVS_CORE_LIB OR NOT EVS_TOOL_LIB)
+    message(FATAL_ERROR "Incomplete EdgeVision SDK: check headers and libraries")
+endif()
+
+add_executable(evs_host main.cpp)
+target_include_directories(evs_host PRIVATE "${EDGEVISION_SDK}/include")
+target_link_libraries(evs_host PRIVATE
+    "${EVS_PERSON_LIB}" "${EVS_CORE_LIB}" "${EVS_TOOL_LIB}")
+# GNU/Linux: let the linker locate indirect dependencies of the shared libraries.
+target_link_options(evs_host PRIVATE
+    "LINKER:-rpath-link,${EDGEVISION_SDK}/lib")
+if(EDGEVISION_RUNTIME_DIR)
+    target_link_options(evs_host PRIVATE
+        "LINKER:-rpath-link,${EDGEVISION_RUNTIME_DIR}")
+endif()
+```
+
+主机stub复现：先完成8.3的默认构建和安装，将两个文件保存到 `$EVS_WORK/host`，再执行：
+
+```bash
+cmake -S "$EVS_WORK/host" -B "$EVS_WORK/build/host" \
+  -DEDGEVISION_SDK="$EVS_WORK/sdk/default" \
+  -DEDGEVISION_RUNTIME_DIR="$EVS_WORK/build/default/third_party/rknn_stub"
+cmake --build "$EVS_WORK/build/host" -j4
+# 仅用于stub；真实RKNN必须传入实际模型，不能使用这个占位文件。
+printf 'stub' > "$EVS_WORK/example.stub.rknn"
+env LD_LIBRARY_PATH="$EVS_WORK/sdk/default/lib:$EVS_WORK/build/default/third_party/rknn_stub" \
+  "$EVS_WORK/build/host/evs_host" "$EVS_WORK/example.stub.rknn"
+```
+
+两种CMake接入方式均已编译并用主机stub运行通过，安装SDK方式另核对了静态日志组合；输出均为 `status=0 display=0 shadow=0 alert=0 camera=0xffffffff`。`EDGEVISION_RUNTIME_DIR` 和 `-rpath-link` 用于链接阶段；运行时仍需系统库路径或上面的 `LD_LIBRARY_PATH`。
+
+**板端部署。** 保持下列目录关系，将实际so文件及 `.so.1` 符号链接一同交付；SDK不自动安装RKNN运行库和模型。
+
+```text
+deploy/
+├── bin/evs_host
+├── lib/                    所需业务库、core/tool、默认模式下的alog
+│                           配套librknnrt及所需OpenCV运行库（或使用板端系统库）
+└── models/                 经验证的真实RKNN模型
+```
+
+在 `deploy/` 下启动人员示例：
+
+```bash
+env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person.rknn"
+```
+
+宿主负责模型路径和YAML到Config的转换，库不自动读取安装的配置模板。默认共享日志下，宿主若直接调用 `alg_log_set_cb()`，还需包含 `alg/alog.h` 并链接alog；`EVS_ALOG_STATIC=ON` 时该符号由core提供，勿重复嵌入日志归档。设备上的库、头、模型与工具链须配套，主机stub不可部署为板端runtime。
+
 ## 十二、问题清单、后续重点与验证边界
 
 ### 12.1 已确认问题与影响
 
-下面按影响分组。**实测**表示本次复现了结果；**源码确认**表示调用条件或实现可以直接核对；**风险**表示还需在对应环境确认实际影响。本次只更新报告，没有修复这些源码问题。
+以下问题按影响分组，证据分为实测、源码确认和待环境验证的风险。
 
 **第一组：优先处理，会影响识别或报警。**
 
@@ -953,7 +1166,7 @@ env LD_LIBRARY_PATH=/tmp/edgevision_8aabec8_audit/install_default/lib:/tmp/edgev
 | 影子列表并非完整原始候选 | 人员已过后端筛选，限位已过置信度过滤 | [5.5](#55-人员检测库)、[5.6](#56-高度限位库) |
 | 冰雪隐藏逐对象比例与有效性 | 两个对象中有一个触发报警，公开比例仍可能是-1 | [9.6](#96-冰雪专用接口的数据契约) |
 | 限位依赖图像时间戳，错误帧不清窗口 | 时间倒退、失帧后的裁决可能不符合宿主预期 | [5.6.2](#562-检测窗口) |
-| 超时与帧率只有需求描述 | 不能把60秒初始化、1秒响应等写成已实现保证 | [10.3](#103-告警可用性与未知值) |
+| 初始化超时明确预留，响应与帧率仍只有需求描述 | 不能把超时保护、1秒响应等写成已实现保证 | [10.3](#103-告警可用性与未知值) |
 
 **第三组：构建、资源管理和部署仍需完善。**
 
@@ -981,28 +1194,21 @@ env LD_LIBRARY_PATH=/tmp/edgevision_8aabec8_audit/install_default/lib:/tmp/edgev
 5. 对齐参数校验、NMS、相机打包、影子输出和冰雪逐对象信息，更新客户头与实现的共同契约。
 6. 补齐安装runtime策略、示例部署、格式／Doxygen目录和CI矩阵，再做真实SDK交叉与板端验收。
 
-这些是分析建议，不表示本轮已修改或获得实现结果。
-
 ### 12.4 本报告的验证边界
 
-实际执行的项目与结果见[8.3](#83-固定提交的本次构建验证)和[8.4](#84-python工具测试与可复现环境)。本次未执行真实NPU、真实模型推理、相机、现场精度、长期运行、交叉编译、Windows打包或旧二进制混用验证。
+已执行主机stub构建、测试、安装、接口调用及数值探针，详见[8.3](#83-固定提交的本次构建验证)；Python前轮记录见[8.4](#84-python工具测试与可复现环境)。未执行真实NPU／模型、相机、现场精度、长期运行、交叉编译、Windows打包或旧二进制混用验证。
 
-因此，“实现已读到”“主机测试通过”“现场功能可用”是三个不同层次。本报告给出了前两层已有的证据，也明确标出第三层尚缺的验证。
+### 12.5 核验依据与复现入口
 
-### 12.5 核验记录与后续复查
-
-| 项目 | 本次位置／复核方法 |
+| 依据 | 复核方法 |
 | --- | --- |
-| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show 8aabec8:<路径>` |
-| 基线差异 | `git -C /home/tronlong/lyp/code/edgevision diff --stat e3e86d9 8aabec8` |
-| 默认／静态日志／OpenCV构建 | `/tmp/edgevision_8aabec8_audit/{default,static_alog,opencv}` |
-| 安装 | `/tmp/edgevision_8aabec8_audit/{install_default,install_static_alog}` |
-| 最小消费者与NV12探针 | `/tmp/edgevision_8aabec8_audit/{minimal_person,nv12_probe}.cpp` |
-| 独立限位示例失败构建 | `/tmp/edgevision_8aabec8_height_example` |
-| Python复现 | 8.4的环境、模块与命令 |
-| 正式文档修改范围 | 仅资料库 `docs/edgevision分析报告.md` |
-
-`/tmp` 路径是本轮复查线索，可能被系统清理，不视为长期交付。报告的固定提交、完整命令、模型SHA与错误位置用于重现事实；后续代码变化应建立新的验证记录，不能沿用本次“4/4”“3/3”“74/74”作为新提交保证。
+| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show c383395:<路径>` |
+| 本轮增量 | `git -C /home/tronlong/lyp/code/edgevision diff 8aabec8 c383395` |
+| 模型身份 | 6.6的文件大小与SHA-256 |
+| C++构建与错误 | 8.3的选项、命令、测试数与错误位置 |
+| 数值异常 | 8.3.5的输入、探针源码和实际输出 |
+| 客户库调用 | 11.1的完整程序、11.7的CMake与运行命令 |
+| Python前轮结果 | 8.4的原提交、依赖版本及测试命令 |
 
 ### 12.6 源码规模与核查覆盖
 
@@ -1010,20 +1216,20 @@ env LD_LIBRARY_PATH=/tmp/edgevision_8aabec8_audit/install_default/lib:/tmp/edgev
 
 | 项目 | 数量 |
 | --- | ---: |
-| 跟踪文件 | 95 |
-| `.cpp` / `.h` / `.c` / `.py` | 15 / 18 / 2 / 16 |
+| 跟踪文件 | 96 |
+| `.cpp` / `.h` / `.c` / `.py` | 15 / 19 / 2 / 16 |
 | Markdown / `.yaml` / `.yml` | 8 / 6 / 1 |
-| `src/`＋`include/` 的 C++／头文件 | 8 个，2,918 行 |
+| `src/`＋`include/` 的 C++／头文件 | 9 个，2,946 行 |
 | `business/` 的 C++／头文件 | 16 个，3,398 行 |
 | `tests/` 的 C++／头文件 | 5 个，436 行 |
 | `examples/` 的 C/C++／头／Python | 18 个，5,782 行 |
 | 入库模型 | 3 个 `.rknn`、1 个 `.onnx` |
 
-覆盖 CMake、全部现行公共头、RKNN 后端与共享解码、预处理、三组业务实现、日志、stub、四个 CTest、C++ 限位示例、Python 人员探针及标定工具。没有解读模型权重或 SDK／驱动内部，没有重新验收头文件引用的客户需求原文。下文对“需求不一致”的判断，以当前头注释、仓库说明与实现之间的可见差异为依据。
+已核查 CMake、全部现行公共头、RKNN 后端与共享解码、预处理、三组业务实现、日志、stub、四个 CTest、C++ 限位示例、Python 人员探针及标定工具。模型权重、SDK／驱动内部及客户需求原文未独立核验；需求差异依据当前头注释、仓库说明与实现判断。
 
 ### 12.7 相对旧基线的变化
 
-`e3e86d9 → 8aabec8` 共 **30 个提交，233 个文件变化，14,839 行增加、26,747 行删除**。这是跨架构迁移，不能仅替换报告顶部提交号。
+`e3e86d9 → 8aabec8` 的架构重构共 **30个提交、233个变更文件、14,839行增加、26,747行删除**，主要变化如下。后续两个提交见12.8。
 
 | 旧版设施 | 本提交状态／替代 |
 | --- | --- |
@@ -1040,3 +1246,16 @@ env LD_LIBRARY_PATH=/tmp/edgevision_8aabec8_audit/install_default/lib:/tmp/edgev
 | 根 `configs/` 与通用配置解析 | 各 `business/<库>/config/` 模板，由宿主读取 |
 
 关键演进节点：`54ad8ec/4ad827b` 收敛 RKNN，`7d13ada/e1335eb/b1da4cf` 落地独立业务库并删除插件层，`290cc0e` 引入穿孔与示例，`b04c061` 增加版本化／安装／冒烟／CI，`31a2287/f760209` 清理旧基础设施，`d5fa9b8` 移动日志目录，`84762a3` 确定现行预后处理头名称，`8aabec8` 更新 README。
+
+### 12.8 本轮增量核验
+
+`8aabec8 → c383395`：**2个提交、11个文件、50行增加、24行删除**。算法实现、模型、测试和示例均未改动。
+
+| 提交 | 实际变化 | 对理解与接入的影响 |
+| --- | --- | --- |
+| `a6b36b8` | 新增core版本宏；根project及core/tool从1.0.0改1.0.0.0；README同步 | core/tool文件名变为 `.so.1.0.0.0`，SONAME仍为1；安装多一个头；宏反映编译时头版本 |
+| `c383395` | 修正Frame、configure、相机错误和5处初始化超时说明；删除3处失效私有include路径 | Frame布局、错误码数值与检测行为未变；超时仍未启用，底层Frame仍不校验相机白名单 |
+
+注释修正后的实际约定：`Frame.camera_id` 由调用方赋值，底层不校验；未配置的 `Preprocessor::run()` 返回NotInitialized，恒等映射由调用方处理；`InvalidCameraIndex` 保留枚举值，当前无产生路径。[Frame与配置说明](/home/tronlong/lyp/code/edgevision/include/evs/infer_prepost.h:39)、[未配置检查](/home/tronlong/lyp/code/edgevision/src/core/preprocess.cpp:143)
+
+构建、安装及调用结果见[8.3](#83-固定提交的本次构建验证)；现存问题见[12.1](#121-已确认问题与影响)。
