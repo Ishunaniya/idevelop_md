@@ -1,8 +1,8 @@
 # EdgeVision 仓库深度分析报告
 
-> **固定源码基线**：`e60d3be429ffefd46b15401866108f9ec195a157`，核验日期：2026-10-31。
+> **固定源码基线**：`807fd77b53bfacfa814beb24969ffda67b48dda8`，核验日期：2026-10-31。
 > 源码仓库：`/home/tronlong/lyp/code/edgevision`；核验分支：`refactor`，开始检查时 HEAD 等于目标提交，源码工作区干净。
-> 核验方式：按 `e60d3be` 重新逐模块核对源码、图表与接入说明，并用主机测试及定向探针复查关键边界。
+> 核验方式：`e60d3be` 全文复核＋到 `807fd77` 的全部增量核对；本轮检查README与CI，原实现和主机测试记录保留原提交。
 
 **项目定位**：EdgeVision接收图像和起重机工况，返回人员、限位开关或卷扬冰雪的检测结果。相机采集、界面显示和实际执行报警由主控程序负责。
 
@@ -14,7 +14,7 @@
 | 高度限位 | 有重锤检测、穿孔判断和检测窗口 | 窗口最后一帧决定结论，之前各帧没有参与投票；基本臂条件也未落实 |
 | 卷扬冰雪 | 先找卷扬框，再按颜色粗估框内冰雪面积 | 启用所需的OpenCV后，当前源码编译失败；现场计量效果未验证 |
 
-**覆盖范围**：公共接口、预处理、RKNN推理与解码、三组业务、日志、构建、测试和示例。本轮复核现行实现全文，包含此前9个提交、61个变更文件及未变化的处理链路。验证结果见[第八章](#八编译构建体系)，更新内容见[12.8](#128-本轮增量核验)；真实NPU、模型推理和相机未验证。
+**覆盖范围**：公共接口、预处理、RKNN推理与解码、三组业务、日志、构建、测试和示例。本轮新增3个提交、只改README和CI；核心源码、接口、模型、构建入口及测试均未变。算法分析沿用 `e60d3be` 全文核验，CI变化见8.6。验证结果见[第八章](#八编译构建体系)，更新内容见[12.8](#128-本轮增量核验)；真实NPU、模型推理和相机未验证。
 
 | 你想了解什么 | 建议阅读顺序 |
 | --- | --- |
@@ -25,7 +25,7 @@
 | 判断目前能否交付、优先修哪里 | [12.1：问题及影响](#121-已确认问题与影响)、[12.3：建议顺序](#123-建议实施顺序) |
 | 查代码证据、旧版变化 | 对应段落的源码链接；[12.6：核查覆盖](#126-源码规模与核查覆盖)、[12.7：架构迁移](#127-相对旧基线的变化)、[12.8：本轮更新](#128-本轮增量核验) |
 
-阅读时区分五种结论：**本次实测**是实际执行所得；**源码确认**是读到实现；**推导风险**是从调用条件推出的影响；**历史记录**属于其它提交；**未验证**表示本次没有执行对应链路。源码相对路径均以仓库根为准，链接行号对应本报告固定提交，后续可用 `git show e60d3be:<路径>` 复核。
+阅读时区分五种结论：**本次实测**是实际执行所得；**源码确认**是读到实现；**推导风险**是从调用条件推出的影响；**历史记录**属于其它提交；**未验证**表示本次没有执行对应链路。源码相对路径均以仓库根为准，链接行号对应本报告固定提交，后续可用 `git show 807fd77:<路径>` 复核。
 
 ## 一、仓库概述
 
@@ -618,16 +618,16 @@ Windows新增统一配置函数和自动导出意图，但函数内设置 `CMAKE
 
 环境：Linux x86_64、GNU C/C++13.3.0、CMake3.28.3、C++ OpenCV4.6.0。源码未修改；未安装clang-format，未运行风格检查。
 
-下面的复现命令从源码仓库外的可写目录执行。先设置源码和工作目录，确认HEAD为 `e60d3be`；构建与安装目录均由命令重新生成，无需保留核验时的文件：
+本节实测提交为 **`e60d3be`**；到 `807fd77` 未修改构建及C++／Python实现，本轮未重复这些构建。以下命令仍可用于复现当前相同实现，从源码仓库外的可写目录执行，先确认HEAD为报告基线：
 
 ```bash
 EVS_SRC=/home/tronlong/lyp/code/edgevision
-EVS_WORK="$PWD/edgevision-work-e60d3be"
+EVS_WORK="$PWD/edgevision-work"
 mkdir -p "$EVS_WORK"
 git -C "$EVS_SRC" rev-parse --short HEAD
 ```
 
-以下均为 `e60d3be` 的本轮结果：
+以下均为 `e60d3be` 的已执行结果；`807fd77` 的CI本地检查另见8.6：
 
 | 验证项 | 结果 | 验证范围 |
 | --- | --- | --- |
@@ -791,7 +791,7 @@ cmake --build "$EVS_WORK/build/opencv" --target height_limit_example -j4
 
 ### 8.4 Python工具测试与可复现环境
 
-**原测试提交为 `8aabec8`**；此后Python代码、依赖清单和测试未变，本轮动态复验因依赖缺失未完成。原环境为Python3.12.3、OpenCV4.10.0、NumPy2.1.3、Pillow10.4.0、Tk8.6，在Linux虚拟显示下完成 **74/74**。
+**原测试提交为 `8aabec8`**；此后Python代码、依赖清单和测试未变；`e60d3be` 全文复核时因依赖缺失未完成动态复验。原环境为Python3.12.3、OpenCV4.10.0、NumPy2.1.3、Pillow10.4.0、Tk8.6，在Linux虚拟显示下完成 **74/74**。
 
 复现时准备Python虚拟环境，按源码 `requirements.txt` 安装依赖；Tk、Xvfb由系统提供。确认 `import cv2, numpy, PIL, tkinter` 成功后，在源码目录执行：
 
@@ -803,7 +803,7 @@ PYTHONDONTWRITEBYTECODE=1 xvfb-run -a python3 -m unittest -v \
 
 覆盖几何、读写、隐藏Tk窗口和模拟相机生命周期；不包含顶层 `person_detect.py` 自己复制的CPU解码／定位代码。
 
-本次重新尝试时因环境缺Tk，四个模块导入失败，未进入74项测试；该依赖错误不作为业务回归失败。16个Python文件均通过AST语法解析。真实相机／RKNN、Windows包和现场精度仍未验证。
+`e60d3be` 复核时重新尝试因环境缺Tk，四个模块导入失败，未进入74项测试；该依赖错误不作为业务回归失败。16个Python文件均通过AST语法解析。真实相机／RKNN、Windows包和现场精度仍未验证。
 
 ### 8.5 交叉编译与板端部署
 
@@ -829,13 +829,30 @@ cmake --build "$EVS_WORK/build/aarch64" \
 
 ### 8.6 CI与风格检查的覆盖范围
 
-GitLab流水线使用Debian bookworm，安装cmake/make/g++/clang-format，build产物保留1小时，test阶段执行CTest与check-format。它没有安装OpenCV、不跑Python、不构建独立示例、不调用真实SDK或设备，因此会漏掉当前冰雪编译阻断和示例部署问题以及有目标业务错误。[CI](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:1)
+CI约定使用带 `edgevision` 标签的shell runner。机器须预装cmake、C++17编译器、make、clang-format，以及打包所需的tar、curl、支持 `grep -P` 的grep等工具。[CI配置](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:1)
 
-格式检查已覆盖modules、当前examples、alog、include/src/tests；仍扫描历史 `spec/examples/`，stub只纳入`.c`而遗漏头文件。本机因无clang-format没有该目标，未尝试修改环境或格式化源码。[检查文件集合](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:206)
+| 阶段／job | 执行内容 | 产物 |
+| --- | --- | --- |
+| check／`check-format` | Debug配置→格式检查；缺clang-format时目标不存在，job失败 | 无 |
+| build／`build-and-test` | Debug配置→编译→CTest→安装 | `build/ci-install/`，artifact声明保留1周 |
+| release／`package-release` | 版本检查→压缩安装树→上传Generic Package→创建Release及下载链接 | `edgevision-<版本>.tar.gz` |
+
+默认产物是 **Debug＋主机RKNN桩**，未启用OpenCV或示例。runner中的 `RKNN_API_*` 环境变量可改用真实SDK，脚本没有强制隔离；当前也没有板端交叉构建步骤。[构建参数](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:39)
+
+**触发条件与风险：**
+
+- workflow允许MR、分支和任意tag，抑制已有MR的分支流水线。但两个检查／构建job没有rules，按GitLab默认排除MR作业的语义推导，可能出现MR无检查、分支又被抑制的漏跑风险；尚未经服务器CI Lint验证。[本仓规则](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:7)、[GitLab规则说明](https://docs.gitlab.com/ci/jobs/job_rules/)
+- 发布job只匹配v前缀tag，并要求去v后的字符串等于根project版本。当前 `v1.0.0.0` 通过，`v1.0.0`、`v1.0.0.1` 被拒绝；非v标签仅检查／构建。脚本不比对CHANGELOG或各业务版本。[版本检查](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:58)
+- release通过默认artifact传递取得前序安装树，无需共用job工作目录。[GitLab产物传递规则](https://docs.gitlab.com/ci/jobs/job_artifacts/)
+- 包上传用 `CI_JOB_TOKEN`，创建Release用 `GITLAB_RELEASE_TOKEN`。HTTP错误使curl失败；若第二步失败，包可能已上传，脚本不回滚。[发布请求](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:73)
+
+**验证范围：** 本地YAML解析和三个job的Shell语法检查通过；以替代curl模拟发布，正确tag能生成压缩包及合法Release JSON，错误tag被拒绝。实际runner、服务端lint、权限、上传和Release均未验收。
+
+风格检查覆盖modules、examples的C++／头、alog、include/src/tests，未覆盖Python、示例compat.c及stub头。CI未启用OpenCV和示例，不能覆盖冰雪可选分支编译错误或真实有目标业务场景；本机缺clang-format，未执行格式检查。[扫描范围](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:206)
 
 ### 8.7 历史测试与板端记录的使用限制
 
-上一版 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为当前 `e60d3be` 保证。
+上一版 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为当前 `807fd77` 的实测保证。
 
 本报告保留历史基线和变更对照以解释迁移；旧截图、Base64架构图、过时命令及逐次历史结果不再置于现行实现正文。旧SDK和 `archives/` 可用于历史追溯，不能作为本提交二进制。若需重用旧结论，必须同时复核提交、模型SHA、设备、runtime、预处理与宿主版本。
 
@@ -1110,7 +1127,7 @@ env LD_LIBRARY_PATH="$EVS_WORK/sdk/default/lib" \
 
 构建树方式将包位置改为 `-Dedgevision_DIR="$EVS_WORK/build/default/cmake"`，无需先安装。需要限位或冰雪时替换／追加对应 `edgevision::height_limit`、`edgevision::winch_snow` 并使用各自接口；公共头由目标接口传递。**构建树接入必须保留显式core链接**：业务目标对core是PRIVATE依赖，单独链接业务目标不能传播其公共客户头所需的evs包含目录；安装后头被合并到同一include目录，可能掩盖这一问题。
 
-本轮验证两种接入方式、默认／静态日志SDK，并将默认SDK复制到新前缀重新查找包、编译和运行；均输出 `status=0 display=0 shadow=0 alert=0 camera=0xffffffff`。不再需要手工查找tool或额外指定stub构建目录；生成版本头也经安装包编译检查。
+`e60d3be` 核验时验证了两种接入方式、默认／静态日志SDK，并将默认SDK复制到新前缀重新查找包、编译和运行；均输出 `status=0 display=0 shadow=0 alert=0 camera=0xffffffff`。不再需要手工查找tool或额外指定stub构建目录；生成版本头也经安装包编译检查。
 
 **板端部署。** 保持下列目录关系，将实际so文件及 `.so.1` 符号链接一同交付；真实SDK配置不自动安装RKNN运行库，模型也需单独交付。
 
@@ -1165,6 +1182,7 @@ env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person.rknn"
 
 | 问题 | 会出现什么现象 | 详细入口 |
 | --- | --- | --- |
+| MR流水线可能漏跑检查job | workflow放行MR，但检查job未显式加入MR；分支又可能被抑制 | 规则推导，待服务器验证；[8.6](#86-ci与风格检查的覆盖范围) |
 | 示例脚本构建目录与包搜索目录不一致 | 默认可能找不到新包或拾取旧build；独立RPATH设置分支未执行 | 源码确认；[6.2](#62-高度限位-c-图片示例) |
 | 真实SDK安装不带runtime | 板端仍须部署配套RKNN和OpenCV；主机stub包已包含runtime | 源码确认；[8.3.4](#834-安装动态依赖与外部调用) |
 | 构建树业务target未传播core公共头依赖 | 只链接业务target会缺evs头，当前需显式再链接core | 编译探针；[11.7](#117-业务共享库的链接与部署) |
@@ -1190,16 +1208,17 @@ env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person.rknn"
 
 ### 12.4 本报告的验证边界
 
-已执行主机stub构建、测试、安装、接口调用及数值探针；本轮重跑CTest并补越界框、限位零阈值及构建树头传播检查，详见[8.3](#83-固定提交的本次构建验证)；Python前轮记录见[8.4](#84-python工具测试与可复现环境)。未执行真实NPU／模型、相机、现场精度、长期运行、交叉编译、Windows打包或旧二进制混用验证。
+`e60d3be` 已执行主机stub构建、测试、安装、接口调用及数值探针，含越界框、限位零阈值和构建树头传播检查；`807fd77` 仅追加CI／README核对与本地脚本模拟，详见[8.3](#83-固定提交的本次构建验证)；Python前轮记录见[8.4](#84-python工具测试与可复现环境)。未执行真实NPU／模型、相机、现场精度、长期运行、交叉编译、Windows打包或旧二进制混用验证。
 
 ### 12.5 核验依据与复现入口
 
 | 依据 | 复核方法 |
 | --- | --- |
-| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show e60d3be:<路径>` |
-| 本轮增量 | `git -C /home/tronlong/lyp/code/edgevision diff c383395 e60d3be` |
+| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show 807fd77:<路径>` |
+| 本轮增量 | `git -C /home/tronlong/lyp/code/edgevision diff e60d3be 807fd77` |
 | 模型身份 | 6.6的文件大小与SHA-256 |
-| C++构建与错误 | 8.3的选项、命令、测试数与错误位置 |
+| C++构建与错误 | `e60d3be`；8.3的选项、命令、测试数与错误位置 |
+| 新版CI | `807fd77`；8.6的阶段、规则、打包流程与本地模拟 |
 | 数值异常 | 8.3.5的输入、探针源码和实际输出 |
 | 客户库调用 | 11.1的完整程序、11.7的CMake与运行命令 |
 | Python前轮结果 | 8.4的原提交、依赖版本及测试命令 |
@@ -1243,17 +1262,12 @@ env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person.rknn"
 
 ### 12.8 本轮增量核验
 
-`c383395 → e60d3be`：**9个提交、61个变更文件、754行增加、481行删除**。变化集中在库组织、导出打包、符号与目录命名；人员区域、限位窗口及HSV规则未补齐原有业务缺口。
+`e60d3be → 807fd77`：**3个提交、2个变更文件、80行增加、36行删除**。只修改README和CI，六张图、核心实现、接口和业务库接入仍适用。
 
-| 变化 | 当前实现与接入影响 |
-| --- | --- |
-| `business/` 改为 `modules/`，src拍平 | 更新源码、配置和构建路径；内部ice计量名称改为snow |
-| tool并入core | 预处理、decoder和RKNN统一链接 `evs_core`，旧tool链接项须移除 |
-| CMake包与stub交付 | 安装和构建树支持 `find_package`；stub进入安装包，真实SDK运行库仍由板端提供 |
-| 版本生成与可见性 | 四份版本头由模板生成；公共符号显式导出，内部符号默认隐藏 |
-| 解码器通用命名 | `decode_person` 改 `decode_flat6` 无旧别名；`keep_class_id` 仅为参数名调整 |
-| 示例与工具文档 | 新增 `EVS_BUILD_EXAMPLES`，限位示例已编译；Python模型改名修复默认路径；脚本独立部署问题仍见6.2 |
+| 提交 | 变化 | 影响 |
+| --- | --- | --- |
+| `f73007e` | README安装说明改为现行库、生成头、包导出与stub条件 | 安装清单与现行交付对齐 |
+| `3afb7cc` | 改为shell runner、workflow去重、合并构建测试并保存安装树 | 保存安装树1周；MR规则存在漏跑风险 |
+| `807fd77` | v前缀tag版本检查、打包、上传Generic Package并创建Release | 发布默认Debug／stub包；须匹配四段版本 |
 
-`modules/README.md` 仍把人员无工况报警和限位基本臂启动写为已有能力；实际缺口以5.5～5.6的实现分析为准。
-
-原 `8aabec8 → c383395` 两个提交只增加四段版本宏并修正旧注释；本轮已进一步改为生成版本头及合并核心。当前复现命令和图表均按 `e60d3be`，验证结果见8.3。
+此前 `c383395 → e60d3be` 的9个提交完成modules迁移、tool合入core、版本头生成和CMake包导出，本次未改变这些实现。人员距离、限位窗口、冰雪OpenCV编译等现存问题继续见第五章与12.1。
