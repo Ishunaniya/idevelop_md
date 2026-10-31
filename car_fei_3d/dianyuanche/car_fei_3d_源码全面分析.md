@@ -13,8 +13,9 @@
 7. [七、源码可确认的限制与风险](#七源码可确认的限制与风险)
 8. [八、设备故障排查](#八设备故障排查)
 9. [九、术语、分支对照与核验范围](#九术语分支对照与核验范围)
+10. [十、整车关系与共用模块复核](#十整车关系与共用模块复核)
 
-附录提供主要函数入口、实时字段赋值和 CAN／Modbus 配置清单。建议先读一至四节，再按问题读五至八节。
+附录提供主要函数入口、实时字段赋值、CAN／Modbus配置清单及本分支完整公开属性。整车配套和共用模块复核见第十节。建议先读一至四节，再按问题读五至八节。
 
 ## 一、项目概述
 
@@ -404,6 +405,37 @@ SELECT timestamp, type, content FROM alarms ORDER BY timestamp DESC LIMIT 10;
 
 未执行硬件控制、设备网络配置、摄像头登录和实际运行；未声称主工程构建通过。仓库未发现独立自动化测试套件；故本次交付的验证结果限于源码分析、一致性检查和上述隔离探针。所有源路径和行号对应本文件开头固定提交，切换源码工作树后应使用 `git show 提交:路径` 复核。
 
+## 十、整车关系与共用模块复核
+
+本节是2026-10-31补充的固定源码检查。旧显示目录只与绝缘斗臂车43d56cb6的选定70个文件一致，因此完整迁移放在该车型；本分支适用的共用事实已在下面独立核对，不借用其作业统计、ONVIF或页面逻辑。
+
+| 对照项 | 电源车08473d5d | 四机组d07d5909 | 绝缘斗臂车43d56cb6 |
+| --- | --- | --- | --- |
+| Q_PROPERTY声明数 | 76 | 71 | 96 |
+| 工况主接收路径 | 主线程3秒非阻塞订阅50001 | 主线程3秒串行UDP9001查询 | 后台订阅50001，主线程解析 |
+| SystemInfo定时周期 | 2000ms | 2000ms | 10000ms |
+| 车型统计/ONVIF是否能直接继承 | 未在本分支建立同样链路 | 未在本分支建立同样链路 | 根窗口统计与ONVIF已见调用 |
+
+### 10.1 可以共用的内容及证据
+
+逐字节比较三个固定提交，`CppNanoMsg.cpp`、`GPSReceiver.cpp`、`PingHelper.h`、`AlarmDatabaseHandler.cpp`、`HMI/AlarmThresholdManager.js`、`HMI/NetworkIPManager.js`六个文件完全一致。因此以下源码结论适用于三条分支：
+
+- 页面消息封装的PUB使用bind、SUB使用connect，订阅全部主题；接收线程未保存并等待退出，页面销毁要核对socket与对象寿命。
+- 串口GPS使用GPGGA和300秒失效检查，缺完整分包、校验和及度分转换；它不能自动替代页面工况坐标。
+- 摄像头先通后断可触发PingThread的SIGKILL；初始不通、ping正常、RTSP解码成功是不同状态。
+- 告警桥通过信号交给QML，阈值和网络库仅有本地存储接口，不能从文件相同推定所有页面已接通业务消费者。
+
+`VehicleData`、主窗口、VideoUrl、SystemInfo及部分数据库文件存在差异，不能按文件名相同继承细节。各自解析键见附录B，所有声明属性及getter见附录D；四机组缺少开关声明的构建阻断也不能按另两分支已有声明视为已修复。
+
+### 10.2 本分支接入海德馨整车时的检查顺序
+
+1. 确认50001的实际发布者和英文工况对象。本地final_config main/电源车可读引擎只见UDP9001，分支同名不等于接口配套；另查低压50001/中压6666的中文仪表更新。
+2. 核对采集表、显示映射、启动模板和IEC点表四处对应；Web显示导出缺data_type、CAN键名不兼容，TCP配置保存丢port等整车问题仍需单独处理。
+3. 确认当前mainPageMode，再定位diya/zhongya活动页；回退文件后的周期重订阅缺失、单位阈值换算及双源覆盖按本分支第4、7节排查。
+4. 本分支没有已经核验的斗臂车根统计文件生产链；不能因IEC读取该固定路径，就声称电源车也自动产生同样统计。
+
+详细整车链、Web/TCP配置兼容性和待确认项见[海德馨整车系统综合分析](../../rtms_sdk/Haidexin/海德馨整车系统跨目录综合分析.md)；逐项固定源码依据见[跨目录核验笔记](../../rtms_sdk/Haidexin/海德馨跨目录源码核验笔记.md)。本节重新核对的是源码/配置，没有运行车辆或重跑旧Qt/Node探针。
+
 ## 附录 A、主要源码入口索引
 
 以下列主要函数定义及行号；备用页面和旧播放器的用途已在第四节说明，不重复展开其同类函数。
@@ -549,3 +581,86 @@ SELECT timestamp, type, content FROM alarms ORDER BY timestamp DESC LIMIT 10;
 
 以上配置没有在主程序中形成直接采集调用链。修改后需同步外部数据引擎的加载路径和输出键名。
 
+
+## 附录 D、全部公开属性与getter契约
+
+从本页固定提交VehicleData.h逐条提取，共76项Q_PROPERTY声明。此表说明界面可见名称、类型及读取成员；JSON赋值顺序和别名仍查附录B。聚合属性不代表成员自动反射，声明存在也不证明页面实际使用。
+
+| 属性 | C++类型 | READ getter | 返回成员或表达式 | 固定源码位置 |
+| --- | --- | --- | --- | --- |
+| `chassisInfo` | `ChassisInfo` | `chassisInfo` | `m_chassisInfo` | `VehicleData.h:131` |
+| `sensorStatus` | `SensorStatus` | `sensorStatus` | `m_sensorStatus` | `VehicleData.h:132` |
+| `sensorValues` | `SensorValues` | `sensorValues` | `m_sensorValues` | `VehicleData.h:133` |
+| `vehicleStatus` | `VehicleStatus` | `vehicleStatus` | `m_vehicleStatus` | `VehicleData.h:134` |
+| `gpsLocationStatus` | `QString` | `gpsLocationStatus` | `m_gpsStatus.locationStatus` | `VehicleData.h:136` |
+| `gpsLongitude` | `double` | `gpsLongitude` | `m_gpsStatus.longitude` | `VehicleData.h:137` |
+| `gpsLatitude` | `double` | `gpsLatitude` | `m_gpsStatus.latitude` | `VehicleData.h:138` |
+| `networkSignalStrength1` | `int` | `networkSignalStrength1` | `m_networkStatus.signalStrength1` | `VehicleData.h:139` |
+| `networkDataUsage1` | `QString` | `networkDataUsage1` | `m_networkStatus.dataUsage1` | `VehicleData.h:140` |
+| `networkSignalStrength2` | `int` | `networkSignalStrength2` | `m_networkStatus.signalStrength2` | `VehicleData.h:141` |
+| `networkDataUsage2` | `QString` | `networkDataUsage2` | `m_networkStatus.dataUsage2` | `VehicleData.h:142` |
+| `chassisSpeed` | `QString` | `chassisSpeed` | `m_chassisInfo.speed` | `VehicleData.h:144` |
+| `chassisEngineRPM` | `QString` | `chassisEngineRPM` | `m_chassisInfo.engineRPM` | `VehicleData.h:145` |
+| `chassisAtmosphericPressure` | `QString` | `chassisAtmosphericPressure` | `m_chassisInfo.atmosphericPressure` | `VehicleData.h:146` |
+| `chassisOilPressure` | `QString` | `chassisOilPressure` | `m_chassisInfo.oilPressure` | `VehicleData.h:147` |
+| `chassisCoolantTemp` | `QString` | `chassisCoolantTemp` | `m_chassisInfo.coolantTemp` | `VehicleData.h:148` |
+| `chassisOilTemp` | `QString` | `chassisOilTemp` | `m_chassisInfo.oilTemp` | `VehicleData.h:149` |
+| `chassisFuelConsumption` | `QString` | `chassisFuelConsumption` | `m_chassisInfo.fuelConsumption` | `VehicleData.h:150` |
+| `chassisTotalMileage` | `QString` | `chassisTotalMileage` | `m_chassisInfo.totalMileage` | `VehicleData.h:151` |
+| `sensorNoise` | `int` | `sensorNoise` | `m_sensorStatus.noise` | `VehicleData.h:153` |
+| `sensorTemp1` | `int` | `sensorTemp1` | `m_sensorStatus.temp1` | `VehicleData.h:154` |
+| `sensorTemp2` | `int` | `sensorTemp2` | `m_sensorStatus.temp2` | `VehicleData.h:155` |
+| `sensorSmoke` | `int` | `sensorSmoke` | `m_sensorStatus.smoke` | `VehicleData.h:156` |
+| `sensorNoiseValue` | `double` | `sensorNoiseValue` | `m_sensorValues.noiseValue` | `VehicleData.h:158` |
+| `sensorLeftTemperatureValue` | `double` | `sensorLeftTemperatureValue` | `m_sensorValues.leftTemperatureValue` | `VehicleData.h:159` |
+| `sensorRightTemperatureValue` | `double` | `sensorRightTemperatureValue` | `m_sensorValues.rightTemperatureValue` | `VehicleData.h:160` |
+| `sensorLeftHumidityValue` | `double` | `sensorLeftHumidityValue` | `m_sensorValues.leftHumidityValue` | `VehicleData.h:161` |
+| `sensorRightHumidityValue` | `double` | `sensorRightHumidityValue` | `m_sensorValues.rightHumidityValue` | `VehicleData.h:162` |
+| `vehiclePowerOutput` | `double` | `vehiclePowerOutput` | `m_vehicleStatus.powerOutput` | `VehicleData.h:164` |
+| `vehicleRPM` | `int` | `vehicleRPM` | `m_vehicleStatus.rpm` | `VehicleData.h:165` |
+| `EngineRPM` | `int` | `EngineRPM` | `m_chassisInfo.rpm_engine` | `VehicleData.h:166` |
+| `vehicleOilPressure` | `double` | `vehicleOilPressure` | `m_vehicleStatus.oilPressure` | `VehicleData.h:167` |
+| `vehicleCoolantTemperature` | `double` | `vehicleCoolantTemperature` | `m_vehicleStatus.coolantTemperature` | `VehicleData.h:168` |
+| `vehicleWorkingTime` | `double` | `vehicleWorkingTime` | `m_vehicleStatus.workingTime` | `VehicleData.h:169` |
+| `vehicleFuelLevel` | `double` | `vehicleFuelLevel` | `m_vehicleStatus.fuelLevel` | `VehicleData.h:170` |
+| `vehicleTotalGeneratedPower` | `double` | `vehicleTotalGeneratedPower` | `m_vehicleStatus.totalGeneratedPower` | `VehicleData.h:171` |
+| `vehicleRemainingFuelGenerationTime` | `double` | `vehicleRemainingFuelGenerationTime` | `m_vehicleStatus.remainingFuelGenerationTime` | `VehicleData.h:172` |
+| `eth0IP` | `QString` | `eth0IP` | `getNetworkIP("eth0")` | `VehicleData.h:176` |
+| `eth1IP` | `QString` | `eth1IP` | `getNetworkIP("eth1")` | `VehicleData.h:177` |
+| `eth2IP` | `QString` | `eth2IP` | `getNetworkIP("eth2")` | `VehicleData.h:178` |
+| `wlan0IP` | `QString` | `wlan0IP` | `getNetworkIP("usb0")` | `VehicleData.h:179` |
+| `wlan1IP` | `QString` | `wlan1IP` | `getNetworkIP("usb1")` | `VehicleData.h:180` |
+| `acFrequency` | `double` | `acFrequency` | `m_acData.acFrequency` | `VehicleData.h:183` |
+| `lineVoltageAB` | `double` | `lineVoltageAB` | `m_acData.lineVoltageAB` | `VehicleData.h:184` |
+| `lineVoltageAC` | `double` | `lineVoltageAC` | `m_acData.lineVoltageAC` | `VehicleData.h:185` |
+| `lineVoltageBC` | `double` | `lineVoltageBC` | `m_acData.lineVoltageBC` | `VehicleData.h:186` |
+| `phaseVoltageA` | `double` | `phaseVoltageA` | `m_acData.phaseVoltageA` | `VehicleData.h:187` |
+| `phaseVoltageB` | `double` | `phaseVoltageB` | `m_acData.phaseVoltageB` | `VehicleData.h:188` |
+| `phaseVoltageC` | `double` | `phaseVoltageC` | `m_acData.phaseVoltageC` | `VehicleData.h:189` |
+| `acCurrent` | `double` | `acCurrent` | `m_acData.acCurrent` | `VehicleData.h:190` |
+| `activePower` | `double` | `activePower` | `m_acData.activePower` | `VehicleData.h:191` |
+| `batteryVoltage` | `double` | `batteryVoltage` | `m_acData.batteryVoltage` | `VehicleData.h:192` |
+| `cityCurrentIa` | `double` | `cityCurrentIa` | `m_acData.cityCurrentIa` | `VehicleData.h:195` |
+| `cityCurrentIb` | `double` | `cityCurrentIb` | `m_acData.cityCurrentIb` | `VehicleData.h:196` |
+| `cityCurrentIc` | `double` | `cityCurrentIc` | `m_acData.cityCurrentIc` | `VehicleData.h:197` |
+| `cityInputP` | `double` | `cityInputP` | `m_acData.cityInputP` | `VehicleData.h:198` |
+| `cityInputQ` | `double` | `cityInputQ` | `m_acData.cityInputQ` | `VehicleData.h:199` |
+| `cityBusUa` | `double` | `cityBusUa` | `m_acData.cityBusUa` | `VehicleData.h:200` |
+| `cityBusUb` | `double` | `cityBusUb` | `m_acData.cityBusUb` | `VehicleData.h:201` |
+| `cityBusUc` | `double` | `cityBusUc` | `m_acData.cityBusUc` | `VehicleData.h:202` |
+| `cityBusUab` | `double` | `cityBusUab` | `m_acData.cityBusUab` | `VehicleData.h:203` |
+| `cityBusUbc` | `double` | `cityBusUbc` | `m_acData.cityBusUbc` | `VehicleData.h:204` |
+| `cityBusUca` | `double` | `cityBusUca` | `m_acData.cityBusUca` | `VehicleData.h:205` |
+| `generatorUa` | `double` | `generatorUa` | `m_acData.generatorUa` | `VehicleData.h:208` |
+| `generatorUb` | `double` | `generatorUb` | `m_acData.generatorUb` | `VehicleData.h:209` |
+| `generatorUc` | `double` | `generatorUc` | `m_acData.generatorUc` | `VehicleData.h:210` |
+| `generatorUab` | `double` | `generatorUab` | `m_acData.generatorUab` | `VehicleData.h:211` |
+| `generatorUbc` | `double` | `generatorUbc` | `m_acData.generatorUbc` | `VehicleData.h:212` |
+| `generatorUca` | `double` | `generatorUca` | `m_acData.generatorUca` | `VehicleData.h:213` |
+| `generatorIa` | `double` | `generatorIa` | `m_acData.generatorIa` | `VehicleData.h:214` |
+| `generatorIb` | `double` | `generatorIb` | `m_acData.generatorIb` | `VehicleData.h:215` |
+| `generatorIc` | `double` | `generatorIc` | `m_acData.generatorIc` | `VehicleData.h:216` |
+| `gcbStatus` | `int` | `gcbStatus` | `static_cast<int>(m_acData.gcbStatus)` | `VehicleData.h:219` |
+| `mcbStatus` | `int` | `mcbStatus` | `static_cast<int>(m_acData.mcbStatus)` | `VehicleData.h:220` |
+| `loadCabinetStatus` | `int` | `loadCabinetStatus` | `static_cast<int>(m_acData.loadCabinetStatus)` | `VehicleData.h:223` |
+| `transformerStatus` | `int` | `transformerStatus` | `static_cast<int>(m_acData.transformerStatus)` | `VehicleData.h:224` |
