@@ -1,0 +1,1128 @@
+{
+  "package_count": 18,
+  "all_manifests_match": true,
+  "packages": [
+    {
+      "package": "GB32960/固件版本/v1.0/ir_ota_20240820_6b0ce9ad_gb32960_client.img",
+      "size": 103973,
+      "sha256": "d5425cc3241051182545145f310e523d6ed5fec6c313b24bc1905141f693510e",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 471,
+          "sha256": "2b59739993d56a3374f0a6a6f7673cce513ad90ca37c0a1a9ef25d88d0027fe6",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 97,
+          "sha256": "a45b9d4ae27ccc7f76aae8e9f0bdd16723b2f3e0fa874450077aa7d40331c49d",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 297304,
+          "sha256": "de1c0dc64f1c2592426fc23a03e3c7e051df0239f9c6b6ac58c0398153578ad8",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "132f7d5e46c7679a1ac43f6c823ee232",
+          "md5_actual": "132f7d5e46c7679a1ac43f6c823ee232",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "92bda256e8730c1b3d024d489338aeea",
+          "md5_actual": "92bda256e8730c1b3d024d489338aeea",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "GB32960/固件版本/v1.1/ir_ota_20240823_b875ddaa_gb32960_client.img",
+      "size": 105797,
+      "sha256": "d3e094910565dc64e43819a9e69af57197483d157114f7e184fb4b5584447f90",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 471,
+          "sha256": "0d1f9a979c9cce4f902d59379cbfa4cd626fad8228ed73876422bb2de3b06ec3",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 97,
+          "sha256": "a45b9d4ae27ccc7f76aae8e9f0bdd16723b2f3e0fa874450077aa7d40331c49d",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 305704,
+          "sha256": "1d34fdc78c629b787f9d9cadc657b481c3502f98e36b918a31f8a47e30b97b06",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "132f7d5e46c7679a1ac43f6c823ee232",
+          "md5_actual": "132f7d5e46c7679a1ac43f6c823ee232",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "8896eb1682fd13830976ae42708d1e1c",
+          "md5_actual": "8896eb1682fd13830976ae42708d1e1c",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20240910(标准包后出货升级版本)/ir_ota_20240912_32f375ce_rtms_client（update_mcu_time）.img",
+      "size": 60486,
+      "sha256": "77aebb6d3b745473ba4441d1b92be09d6a121c814192c54e15015dd0f8005f92",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 239,
+          "sha256": "19aada014bee2570d37c99e4e0284b720943d3a07db6fec72dceafce315d904c",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "size": 219248,
+          "sha256": "6aaeac74b6d0e4411751585505505e9bff274c559860366d5515d47aed222488",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "usr/bin/rtms_client",
+          "md5_declared": "03df1c80ba2668961f132c75616a60fd",
+          "md5_actual": "03df1c80ba2668961f132c75616a60fd",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20240910(标准包后出货升级版本)/ir_ota_dima_20240910_411ef7a.img",
+      "size": 141232,
+      "sha256": "113c13de33bf3056ccb038cbef3d58122a9a16d8010189311931276a07362b6f",
+      "members": [
+        {
+          "path": "etc/init.d/boot",
+          "size": 1669,
+          "sha256": "0e51a208834fd8e8c739adc544b5f8dc0cbea711dd1662abe3c154b32dbc9553",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "file.info",
+          "size": 2204,
+          "sha256": "d2db52aa96ba6cf2a823378acc94879ec3af5376a505cfdfcbd498b6ece9d825",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info1.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 97,
+          "sha256": "a45b9d4ae27ccc7f76aae8e9f0bdd16723b2f3e0fa874450077aa7d40331c49d",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 96064,
+          "sha256": "d721165353de6f377cb2675fcdc979865ec7e085467e5885d5c86a332625677e",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 305704,
+          "sha256": "1d34fdc78c629b787f9d9cadc657b481c3502f98e36b918a31f8a47e30b97b06",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "size": 324,
+          "sha256": "00b4cc7dbf3e5ce61db2abac2be38bb8b4971efc46e35c9995dc7f39d0ba6f05",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "132f7d5e46c7679a1ac43f6c823ee232",
+          "md5_actual": "132f7d5e46c7679a1ac43f6c823ee232",
+          "matched": true
+        },
+        {
+          "path": "opt/Pointsheet_info1.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "md5_declared": "d41d8cd98f00b204e9800998ecf8427e",
+          "md5_actual": "d41d8cd98f00b204e9800998ecf8427e",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/init.d/boot",
+          "md5_declared": "fe7fca04d20057e17d7895072dcd408d",
+          "md5_actual": "fe7fca04d20057e17d7895072dcd408d",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "8896eb1682fd13830976ae42708d1e1c",
+          "md5_actual": "8896eb1682fd13830976ae42708d1e1c",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "md5_declared": "c20c72a90becea641cd6cd9179c107c0",
+          "md5_actual": "c20c72a90becea641cd6cd9179c107c0",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "1cc0cd9065e1281057551246050c8e8e",
+          "md5_actual": "1cc0cd9065e1281057551246050c8e8e",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20240910(标准包后出货升级版本)/ir_ota_dima_20240911_411ef7a-product.img",
+      "size": 141264,
+      "sha256": "c9a526457948f6bef94307e02b3bba249d1ec3ed661c2063059a45b3e408bac3",
+      "members": [
+        {
+          "path": "etc/init.d/boot",
+          "size": 1669,
+          "sha256": "0e51a208834fd8e8c739adc544b5f8dc0cbea711dd1662abe3c154b32dbc9553",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "file.info",
+          "size": 2204,
+          "sha256": "998d1d8ff01cbe41555317913241e42da68f4829204cc5959bf3b82eddf51f29",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info1.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "size": 37,
+          "sha256": "99bb05267ec1c948738094671d0d3e1a3faddbc067f5d99a7fb2bc138bd362af",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 99,
+          "sha256": "d10413675e7ed0a2a1eee724cb90047da89f48577e019f5cdde8a2b307793ef1",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 96064,
+          "sha256": "d721165353de6f377cb2675fcdc979865ec7e085467e5885d5c86a332625677e",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 305704,
+          "sha256": "1d34fdc78c629b787f9d9cadc657b481c3502f98e36b918a31f8a47e30b97b06",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "size": 324,
+          "sha256": "00b4cc7dbf3e5ce61db2abac2be38bb8b4971efc46e35c9995dc7f39d0ba6f05",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "md5_actual": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "matched": true
+        },
+        {
+          "path": "opt/Pointsheet_info1.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "md5_declared": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "md5_actual": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/init.d/boot",
+          "md5_declared": "fe7fca04d20057e17d7895072dcd408d",
+          "md5_actual": "fe7fca04d20057e17d7895072dcd408d",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "8896eb1682fd13830976ae42708d1e1c",
+          "md5_actual": "8896eb1682fd13830976ae42708d1e1c",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "md5_declared": "c20c72a90becea641cd6cd9179c107c0",
+          "md5_actual": "c20c72a90becea641cd6cd9179c107c0",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "1cc0cd9065e1281057551246050c8e8e",
+          "md5_actual": "1cc0cd9065e1281057551246050c8e8e",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20241204(标准包后出货升级版本)/ir_ota_20241204_ab8ce86f_nopointsheet.img",
+      "size": 230928,
+      "sha256": "b7cc3663b2a666cca663b7922a2b0749d5c41a64ccb6417961c787cf4712f8cd",
+      "members": [
+        {
+          "path": "etc/init.d/boot",
+          "size": 1669,
+          "sha256": "0e51a208834fd8e8c739adc544b5f8dc0cbea711dd1662abe3c154b32dbc9553",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "file.info",
+          "size": 2327,
+          "sha256": "d747dd9fd3a380ef989dee78b438650f446e824e7df85cbc4904eea74c9686d1",
+          "is_elf": false
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "size": 37,
+          "sha256": "99bb05267ec1c948738094671d0d3e1a3faddbc067f5d99a7fb2bc138bd362af",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 99,
+          "sha256": "d10413675e7ed0a2a1eee724cb90047da89f48577e019f5cdde8a2b307793ef1",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 185372,
+          "sha256": "d6e5c97266713ee1fc5fa2fdfe78a9a21f82ae60601cf6789b9aa6ecff05c307",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 305704,
+          "sha256": "1d34fdc78c629b787f9d9cadc657b481c3502f98e36b918a31f8a47e30b97b06",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "size": 219248,
+          "sha256": "6aaeac74b6d0e4411751585505505e9bff274c559860366d5515d47aed222488",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "size": 324,
+          "sha256": "00b4cc7dbf3e5ce61db2abac2be38bb8b4971efc46e35c9995dc7f39d0ba6f05",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "etc/init.d/boot",
+          "md5_declared": "fe7fca04d20057e17d7895072dcd408d",
+          "md5_actual": "fe7fca04d20057e17d7895072dcd408d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "md5_actual": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "matched": true
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "md5_declared": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "md5_actual": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "md5_declared": "03df1c80ba2668961f132c75616a60fd",
+          "md5_actual": "03df1c80ba2668961f132c75616a60fd",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "8896eb1682fd13830976ae42708d1e1c",
+          "md5_actual": "8896eb1682fd13830976ae42708d1e1c",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "5ce807a33a546693cc45cd0078485873",
+          "md5_actual": "5ce807a33a546693cc45cd0078485873",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "md5_declared": "c20c72a90becea641cd6cd9179c107c0",
+          "md5_actual": "c20c72a90becea641cd6cd9179c107c0",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20241204(标准包后出货升级版本)/ir_ota_20241204_ab8ce86f_pointsheet.img",
+      "size": 237865,
+      "sha256": "9432f7a7597018b617110bd3bc10a921de25a32b02e25ab56780f4384b202d09",
+      "members": [
+        {
+          "path": "etc/init.d/boot",
+          "size": 1669,
+          "sha256": "0e51a208834fd8e8c739adc544b5f8dc0cbea711dd1662abe3c154b32dbc9553",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "file.info",
+          "size": 2869,
+          "sha256": "8b3ab5ccf5068e66677389d6b3eabc39383a7e3e0984fb03e36e083dbb86aa02",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info1.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "size": 37,
+          "sha256": "99bb05267ec1c948738094671d0d3e1a3faddbc067f5d99a7fb2bc138bd362af",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 99,
+          "sha256": "d10413675e7ed0a2a1eee724cb90047da89f48577e019f5cdde8a2b307793ef1",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 185372,
+          "sha256": "d6e5c97266713ee1fc5fa2fdfe78a9a21f82ae60601cf6789b9aa6ecff05c307",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 305704,
+          "sha256": "1d34fdc78c629b787f9d9cadc657b481c3502f98e36b918a31f8a47e30b97b06",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "size": 219248,
+          "sha256": "6aaeac74b6d0e4411751585505505e9bff274c559860366d5515d47aed222488",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "size": 324,
+          "sha256": "00b4cc7dbf3e5ce61db2abac2be38bb8b4971efc46e35c9995dc7f39d0ba6f05",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "etc/init.d/boot",
+          "md5_declared": "fe7fca04d20057e17d7895072dcd408d",
+          "md5_actual": "fe7fca04d20057e17d7895072dcd408d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "md5_actual": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "matched": true
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "md5_declared": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "md5_actual": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "matched": true
+        },
+        {
+          "path": "opt/Pointsheet_info1.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "md5_declared": "03df1c80ba2668961f132c75616a60fd",
+          "md5_actual": "03df1c80ba2668961f132c75616a60fd",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "8896eb1682fd13830976ae42708d1e1c",
+          "md5_actual": "8896eb1682fd13830976ae42708d1e1c",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "5ce807a33a546693cc45cd0078485873",
+          "md5_actual": "5ce807a33a546693cc45cd0078485873",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "md5_declared": "c20c72a90becea641cd6cd9179c107c0",
+          "md5_actual": "c20c72a90becea641cd6cd9179c107c0",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20241216(三级告警1秒上报间隔)/ir_ota_20241216_ab8ce86f_nopointsheet.img",
+      "size": 231096,
+      "sha256": "0a0b1b695ee4edccda8b370f7dee9a88424c197b92c7e3bfea7eee29548ae5c4",
+      "members": [
+        {
+          "path": "etc/init.d/boot",
+          "size": 1669,
+          "sha256": "0e51a208834fd8e8c739adc544b5f8dc0cbea711dd1662abe3c154b32dbc9553",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "size": 229,
+          "sha256": "b04d2279dc6918fbacfc4571bb4ef5d74f0d9ebc3918c7b45d4b3d271b2cf308",
+          "is_elf": false
+        },
+        {
+          "path": "file.info",
+          "size": 2327,
+          "sha256": "43de14a23dc44d3c7f530bed036c66e86b0d00ca275d938333ea8e47734c7edc",
+          "is_elf": false
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "size": 37,
+          "sha256": "99bb05267ec1c948738094671d0d3e1a3faddbc067f5d99a7fb2bc138bd362af",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 99,
+          "sha256": "d10413675e7ed0a2a1eee724cb90047da89f48577e019f5cdde8a2b307793ef1",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 185372,
+          "sha256": "d6e5c97266713ee1fc5fa2fdfe78a9a21f82ae60601cf6789b9aa6ecff05c307",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "size": 305320,
+          "sha256": "a9bba72546007e299b55acfe29fa75fd8a66c596f8072f15bb09b03496c67e97",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "size": 219248,
+          "sha256": "6aaeac74b6d0e4411751585505505e9bff274c559860366d5515d47aed222488",
+          "is_elf": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "size": 324,
+          "sha256": "00b4cc7dbf3e5ce61db2abac2be38bb8b4971efc46e35c9995dc7f39d0ba6f05",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "etc/init.d/boot",
+          "md5_declared": "fe7fca04d20057e17d7895072dcd408d",
+          "md5_actual": "fe7fca04d20057e17d7895072dcd408d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/S11rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "etc/rc.d/K97rtms",
+          "md5_declared": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "md5_actual": "19f07c402bd4d2e5a771d8af7fd2309d",
+          "matched": true
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "md5_actual": "ff4b9b94bf35edfc3d8a8eaab40241ee",
+          "matched": true
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "md5_declared": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "md5_actual": "2348c61e5b74a3b92c222e5c64d1aadd",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_client",
+          "md5_declared": "03df1c80ba2668961f132c75616a60fd",
+          "md5_actual": "03df1c80ba2668961f132c75616a60fd",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/gb32960_client",
+          "md5_declared": "8dfc7d34d88f7367de7e0d2d22202556",
+          "md5_actual": "8dfc7d34d88f7367de7e0d2d22202556",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "5ce807a33a546693cc45cd0078485873",
+          "md5_actual": "5ce807a33a546693cc45cd0078485873",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/rtms_monitor.sh",
+          "md5_declared": "c20c72a90becea641cd6cd9179c107c0",
+          "md5_actual": "c20c72a90becea641cd6cd9179c107c0",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20251227(修改gb32960平台地址)-ok/ir_ota_20251227_211.140.31.203.10025.img",
+      "size": 416,
+      "sha256": "4f690575ce829f6063671755ea79ca35e5eaa107ad365f8ea667c78bacb60b5b",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 291,
+          "sha256": "b2de053d7a48b7fb394f5aff5ef2ea54699768e034fde46e24a1502436eed8cf",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 96,
+          "sha256": "ad7d7938085b54d3815c42505c88cf017369b9f03c96fe0328b15990dd007082",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "a1f6a37070917f80291a2b9b0cafdea6",
+          "md5_actual": "a1f6a37070917f80291a2b9b0cafdea6",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20260130(修改gb32960平台地址)-ok/ir_ota_20260130_39.107.84.52.5678.img",
+      "size": 416,
+      "sha256": "d9abbeac52bdf671f3ee18c7fe3d0c319e1cfeee7f1b3ac179f2e0bacf129a27",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 291,
+          "sha256": "f7ceda8849863be859d2944c748b5a0ce989357d4c79445f81e7ab4e4c3f15a1",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 93,
+          "sha256": "3506f6ea4c97117eae3d7b7faf22166d26899d60108137dc581792d21dcaad8c",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "d33a956e9a851ae078a6b40f5a93f4fa",
+          "md5_actual": "d33a956e9a851ae078a6b40f5a93f4fa",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20260518(修改gb32960平台地址)-ok/ir_ota_20260130_39.107.84.52.5678.img",
+      "size": 416,
+      "sha256": "d9abbeac52bdf671f3ee18c7fe3d0c319e1cfeee7f1b3ac179f2e0bacf129a27",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 291,
+          "sha256": "f7ceda8849863be859d2944c748b5a0ce989357d4c79445f81e7ab4e4c3f15a1",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 93,
+          "sha256": "3506f6ea4c97117eae3d7b7faf22166d26899d60108137dc581792d21dcaad8c",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "d33a956e9a851ae078a6b40f5a93f4fa",
+          "md5_actual": "d33a956e9a851ae078a6b40f5a93f4fa",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20260520(修改gb32960平台地址)-ok/ir_ota_20260520_1.95.3.227.8809.img",
+      "size": 411,
+      "sha256": "8b81f5b9e40cd50812cbb191d720887a3d6264f0871d6af736870d788510a7b4",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 291,
+          "sha256": "10281daa502eb442ddaf811272e527bb7e3328570c4dfae23e2a72a0e090856e",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 91,
+          "sha256": "25427460b7fd2a8ebb487ee749862cc44e0eab98ed6d27f83bc64eb5e9f628be",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "9759ae7c41037a9b6fe49132b1824f10",
+          "md5_actual": "9759ae7c41037a9b6fe49132b1824f10",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/20260528(修改gb32960平台地址)-ok/ir_ota_20260528_1.95.39.227.8809.1ead0801.img",
+      "size": 414,
+      "sha256": "4ac6c882a536d32f185f525b969dfd2f0691b01d82b579b7a81fb161cca61516",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 291,
+          "sha256": "1536635f7a916e8acf8adf4a2bd770d468b21bd7dd644df4e56e80807a0d1133",
+          "is_elf": false
+        },
+        {
+          "path": "opt/parameter_conf.ini",
+          "size": 92,
+          "sha256": "e0d3a76aa937433bd27d15fb3077001de84bbdeceb59b32b611b02d5532ff2d5",
+          "is_elf": false
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/parameter_conf.ini",
+          "md5_declared": "a6348b48a56deaeeb336815f9d14da40",
+          "md5_actual": "a6348b48a56deaeeb336815f9d14da40",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/v1.1_20240402/ir_ota_20240402_dima_client_1.1.img",
+      "size": 25391,
+      "sha256": "dd9120cd5050889d992c5409e3a01a988cacb2231dd38cc16a3614245e99f652",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 240,
+          "sha256": "5715290842d3a641a0f672ec49c2931d7d3d3d6c7269d5fa1280169372fda869",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 87864,
+          "sha256": "9f17c95d0cb3830c6564b372a670d64f70e7382a7e43fc04e7ee364770983af5",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "3b7eef97e3c0c5eea4a7fe00bdeea1f1",
+          "md5_actual": "3b7eef97e3c0c5eea4a7fe00bdeea1f1",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/v1.3_20240625/ir_ota_20240625_56fe4085.img",
+      "size": 27206,
+      "sha256": "42536af874296bc3ce6f86d478c72b937aaae854d6a3048b12c99679848f0800",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 240,
+          "sha256": "f01eee8776b4f0fb9362abffa151013ceeb63fff2959ee3fa16eb86209a8c4ed",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 96064,
+          "sha256": "face58f2267ae7c3b013f76234a07870863ed6c1bd20206bfa0de817c84b0a5a",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "3d7bd9f44dfd4ce53221b40f0d210a68",
+          "md5_actual": "3d7bd9f44dfd4ce53221b40f0d210a68",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/v1.3_20240702/ir_ota_20240702_6261a9f5.img",
+      "size": 27380,
+      "sha256": "5222b7db8a162a727deae8af787cf5b71ab72528dd454145ed47f19774b1be0f",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 240,
+          "sha256": "22dd0823587fc0d40d10b3c17bf96aaa4618d29329b6a6f816928445580489af",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 96064,
+          "sha256": "a22c2f7309b9100f1fd0dda53cb45fc4b0414a9812f62d552d5b0bc12132fb4c",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "afbaeb00e568e1c95c9bfd0873564220",
+          "md5_actual": "afbaeb00e568e1c95c9bfd0873564220",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/v1.3_20240709/ir_ota_20240709_6261a9f5.img",
+      "size": 32146,
+      "sha256": "b36b3831563e6a53126b07aee47ebec2ac4bcf3695f39e3ba4a8ea8d5d94a594",
+      "members": [
+        {
+          "path": "etc/config/config.json",
+          "size": 2747,
+          "sha256": "8614cc046989128b3a028b6470a479aedb2b840f2fe3c64bc45ec0a4719ab438",
+          "is_elf": false
+        },
+        {
+          "path": "etc/rtms-product-type",
+          "size": 11,
+          "sha256": "6451ed0f4885f8705fee34508167e7c262cff61d56a3f612abcf72d67d93f5df",
+          "is_elf": false
+        },
+        {
+          "path": "file.info",
+          "size": 1125,
+          "sha256": "6fe0828527be5320ef0ea2343e7a7b5187dfd83400cdc644204be346c521795c",
+          "is_elf": false
+        },
+        {
+          "path": "opt/Pointsheet_info.json",
+          "size": 97782,
+          "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+          "is_elf": false
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "size": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 96064,
+          "sha256": "a22c2f7309b9100f1fd0dda53cb45fc4b0414a9812f62d552d5b0bc12132fb4c",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "opt/Pointsheet_info.json",
+          "md5_declared": "7453d1eed83e8a703fb50225377ceabe",
+          "md5_actual": "7453d1eed83e8a703fb50225377ceabe",
+          "matched": true
+        },
+        {
+          "path": "opt/conf_dima.ini",
+          "md5_declared": "d41d8cd98f00b204e9800998ecf8427e",
+          "md5_actual": "d41d8cd98f00b204e9800998ecf8427e",
+          "matched": true
+        },
+        {
+          "path": "etc/config/config.json",
+          "md5_declared": "4799d1313c7337e6e9d39615cc3eeda3",
+          "md5_actual": "4799d1313c7337e6e9d39615cc3eeda3",
+          "matched": true
+        },
+        {
+          "path": "etc/rtms-product-type",
+          "md5_declared": "e190f5d3ec010e6a3adcdad5a26c6eb2",
+          "md5_actual": "e190f5d3ec010e6a3adcdad5a26c6eb2",
+          "matched": true
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "afbaeb00e568e1c95c9bfd0873564220",
+          "md5_actual": "afbaeb00e568e1c95c9bfd0873564220",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    },
+    {
+      "package": "rtms固件/v1.4_20240724/ir_ota_20240724_fbb461db_1.4.img",
+      "size": 27373,
+      "sha256": "886a1032a381f95b3f3b085ed39b92d1b84e292d55108788e64adebe7d0dbc87",
+      "members": [
+        {
+          "path": "file.info",
+          "size": 240,
+          "sha256": "3d04993b64dc5a84c9afbe11a897a9282ed3609d913fffecfc6b28586cdc4fec",
+          "is_elf": false
+        },
+        {
+          "path": "usr/bin/dima_client",
+          "size": 96064,
+          "sha256": "d721165353de6f377cb2675fcdc979865ec7e085467e5885d5c86a332625677e",
+          "is_elf": true
+        }
+      ],
+      "manifest": [
+        {
+          "path": "usr/bin/dima_client",
+          "md5_declared": "1cc0cd9065e1281057551246050c8e8e",
+          "md5_actual": "1cc0cd9065e1281057551246050c8e8e",
+          "matched": true
+        }
+      ],
+      "unlisted_files": [],
+      "manifest_matches": true
+    }
+  ]
+}

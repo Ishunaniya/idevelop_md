@@ -1,0 +1,92 @@
+[
+  {
+    "file": "7.9 20台 T-AMS PRO-LI1516-DC-T-BAT-CHN PRO（矿车网口版) (料号B0608018886) 广州市许汉洲.xls",
+    "headers": {
+      "0": "生产日期",
+      "1": "合同号",
+      "2": "树根料号",
+      "3": "产品型号",
+      "4": "teleModuleId",
+      "5": "devicesecret",
+      "6": "IMSI",
+      "7": "IMEI",
+      "8": "RTC"
+    },
+    "nonempty_counts": {
+      "4": 20,
+      "5": 20,
+      "6": 20,
+      "7": 20
+    },
+    "numeric_cells": [
+      {
+        "row": 2,
+        "column": 1,
+        "numeric": 45457.0,
+        "excel_date": "2024-06-14"
+      }
+    ]
+  },
+  {
+    "file": "CON20250829000003-A改制--1台数据-2025-10-31.xls",
+    "headers": {
+      "0": "teleModuleId",
+      "1": "devicesecret",
+      "2": "IMSI",
+      "3": "IMEI",
+      "4": "RTC"
+    },
+    "nonempty_counts": {
+      "0": 1,
+      "1": 1,
+      "2": 1,
+      "3": 1
+    },
+    "numeric_cells": []
+  },
+  {
+    "file": "PO20250423000015    19台-2025-11-05.xls",
+    "headers": {
+      "0": "时间",
+      "1": "订单",
+      "2": "机型编码",
+      "3": "机型名称",
+      "4": "teleModuleId",
+      "5": "devicesecret",
+      "6": "IMSI",
+      "7": "IMEI",
+      "8": "RTC"
+    },
+    "nonempty_counts": {
+      "4": 19,
+      "5": 19,
+      "6": 19,
+      "7": 19
+    },
+    "numeric_cells": [
+      {
+        "row": 2,
+        "column": 1,
+        "numeric": 46184.0,
+        "excel_date": "2026-06-11"
+      }
+    ]
+  },
+  {
+    "file": "PO20250423000015&nbsp;&nbsp;&nbsp;&nbsp; 30台-2025-11-03.xls",
+    "headers": {
+      "0": "teleModuleId",
+      "1": "devicesecret",
+      "2": "IMSI",
+      "3": "IMEI",
+      "4": "RTC"
+    },
+    "nonempty_counts": {
+      "0": 30,
+      "1": 30,
+      "2": 30,
+      "3": 30
+    },
+    "numeric_cells": []
+  }
+]

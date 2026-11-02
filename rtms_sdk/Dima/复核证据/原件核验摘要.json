@@ -1,0 +1,2443 @@
+{
+  "root": "/mnt/hgfs/Chongqing_Dima",
+  "date": "2026-11-01",
+  "inventory": {
+    "all": 1248,
+    "bytes": 190320279,
+    "project": 233,
+    "top": {
+      "<root>": 3,
+      "CAN神器-V2.4": 28,
+      "GB32960": 16,
+      "pointsheet_tools": 1024,
+      "rtms修改wifi上网": 2,
+      "rtms固件": 112,
+      "出货信息": 4,
+      "我的点表": 11,
+      "测试记录": 43,
+      "需求文件": 5
+    },
+    "extensions": {
+      ".docx": 8,
+      ".exe": 1,
+      ".dll": 8,
+      ".xlsx": 19,
+      ".pdf": 5,
+      ".gz": 4,
+      ".py": 1,
+      ".json": 10,
+      ".txt": 33,
+      ".zip": 3,
+      ".xls": 4,
+      ".png": 9,
+      ".can": 21,
+      ".csv": 18,
+      "": 20,
+      ".img": 18,
+      ".ini": 15,
+      ".iml": 1,
+      ".xml": 4,
+      ".bin": 16,
+      ".tar": 1,
+      ".PPsetting": 4,
+      ".Primary": 1,
+      ".Recovery": 1,
+      ".ubi": 1,
+      ".squashfs": 1,
+      ".cfg": 1,
+      ".blf": 1,
+      ".info": 1,
+      ".cap": 2,
+      ".sh": 1
+    }
+  },
+  "protected": [
+    "CAN神器-V2.4/cantest导入/123.can",
+    "rtms固件/20260130(修改gb32960平台地址)-ok/readme.txt",
+    "rtms固件/20260518(修改gb32960平台地址)-ok/readme.txt",
+    "rtms固件/20260520(修改gb32960平台地址)-ok/readme.txt",
+    "rtms固件/20260528(修改gb32960平台地址)-ok/readme.txt",
+    "测试记录/20260907联网问题/readme.txt"
+  ],
+  "documents": [
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/迪马复合帧点表解析说明.docx",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "zip": false
+    },
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/迪马复合帧点表解析说明－２.docx",
+      "bytes": 2028744,
+      "sha256": "a7db9b6ab19e08d2023f3f0988fd762dd74773402b7212fe57e5557802b276a8",
+      "zip": true,
+      "paragraphs": 79,
+      "embedded_images": 16,
+      "has_GB32950": false
+    },
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/迪马复合帧点表解析说明－３.docx",
+      "bytes": 2074927,
+      "sha256": "997e62c85262be2692883f29a09fc5b17592dd795654f57176b8da5c4810038c",
+      "zip": true,
+      "paragraphs": 85,
+      "embedded_images": 17,
+      "has_GB32950": false
+    },
+    {
+      "path": "测试记录/油车标准字段快速接入.docx",
+      "bytes": 726693,
+      "sha256": "bf3f53e1a2a5ad50f821fe0139407de2a8d00491de2d1d93cdfa5e1266c9dc76",
+      "zip": true,
+      "paragraphs": 9,
+      "embedded_images": 5,
+      "has_GB32950": false
+    },
+    {
+      "path": "迪马修改GB32960连接地址操作指导.docx",
+      "bytes": 1428510,
+      "sha256": "49a5422e9a000095e93890eabfcf84d7f818bea5816e1b157e86d1fd6323e2d9",
+      "zip": true,
+      "paragraphs": 42,
+      "embedded_images": 9,
+      "has_GB32950": false
+    },
+    {
+      "path": "迪马复合帧点表解析说明-v1.1.docx",
+      "bytes": 2074927,
+      "sha256": "997e62c85262be2692883f29a09fc5b17592dd795654f57176b8da5c4810038c",
+      "zip": true,
+      "paragraphs": 85,
+      "embedded_images": 17,
+      "has_GB32950": false
+    },
+    {
+      "path": "迪马复合帧点表解析说明-v1.2.docx",
+      "bytes": 1705900,
+      "sha256": "07b888f9277c569ef53d81a13993d891fb34c054c79382fb43b23097255a0eee",
+      "zip": true,
+      "paragraphs": 87,
+      "embedded_images": 17,
+      "has_GB32950": false
+    },
+    {
+      "path": "需求文件/gb32960迪马扩展项.docx",
+      "bytes": 400560,
+      "sha256": "43204614e13295417f1dd5cbe754d0ef5ed9510532718429e4ba1effc88f0568",
+      "zip": true,
+      "paragraphs": 19,
+      "embedded_images": 2,
+      "has_GB32950": true
+    }
+  ],
+  "workbooks": [
+    {
+      "path": "GB32960/250K电动车整车通信协议-Tbox.xlsx",
+      "zip": true,
+      "sha256": "aad314f1a6d3e7bccdb1e39aa6cbb7030e42f437381bda7a1199ab791a8d56f6",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 137
+      }
+    },
+    {
+      "path": "GB32960/250K电动车通信协议-Tbox-240821.xlsx",
+      "zip": true,
+      "sha256": "7829d3b5d8f0554b6579b651544115a512b3b9eb24eff8ef0e9eea767703d9e6",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 146
+      }
+    },
+    {
+      "path": "GB32960/500K电动车整车通信协议-Tbox.xlsx",
+      "zip": true,
+      "sha256": "5816d9a6c91f7851437920a991c94441df885703c847ca30f0de4afd9376446d",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 297
+      }
+    },
+    {
+      "path": "pointsheet_tools/Pointsheet.xlsx",
+      "zip": true,
+      "sha256": "bfc1c6be787b23fb33b4d55393eebc32edac73807732119e523811233fc47a91",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 88
+      }
+    },
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/协议模版(演示demo)-油车标准模型+复合帧.xlsx",
+      "zip": true,
+      "sha256": "65a55250693cf8553ca911c85822bdabc456d122dc56731a7295c3ccabcf83d3",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 26
+      }
+    },
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/协议模版(演示demo)-油车标准模型+复合帧.xlsx.mmp.xlsx",
+      "zip": true,
+      "sha256": "e737d2bfa62dcf0bef4e2c36e00943d5db831b534ae21d497e28a731cfb20bee",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 26
+      }
+    },
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/客梯车500K全量.xlsx",
+      "zip": true,
+      "sha256": "b744616ae8477de34f2378bf2e2f7d15601106d2d18d6273f05580431d9ec34f",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 234
+      }
+    },
+    {
+      "path": "rtms固件/v1.2_20240618/测试记录/~$协议模版(演示demo)-油车标准模型+复合帧.xlsx",
+      "zip": false,
+      "sha256": "f05e9191f6960f67b100c52bf5571e5cd619d52ccccdcf775abdd765e2733ef6"
+    },
+    {
+      "path": "我的点表/CAN协议字段对照表-20240401-denc.xlsx",
+      "zip": true,
+      "sha256": "462ba57ebc0c57e3e4f021bff38bfa293068a0b2f39e6de9f3244f5899231bee",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 223
+      }
+    },
+    {
+      "path": "我的点表/CAN协议字段对照表-20240401.xlsx",
+      "zip": true,
+      "sha256": "462ba57ebc0c57e3e4f021bff38bfa293068a0b2f39e6de9f3244f5899231bee",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 223
+      }
+    },
+    {
+      "path": "我的点表/Pointsheet.xlsx",
+      "zip": true,
+      "sha256": "bfc1c6be787b23fb33b4d55393eebc32edac73807732119e523811233fc47a91",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 88
+      }
+    },
+    {
+      "path": "我的点表/协议模版(RTMS平台导入) - EXT-denc.xlsx",
+      "zip": true,
+      "sha256": "73e08bd9008a6bf46de7b7f751cc35f0aca2464a12217336c05ed65d35927528",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 89
+      }
+    },
+    {
+      "path": "我的点表/协议模版(RTMS平台导入) - EXT.xlsx",
+      "zip": true,
+      "sha256": "73e08bd9008a6bf46de7b7f751cc35f0aca2464a12217336c05ed65d35927528",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 89
+      }
+    },
+    {
+      "path": "我的点表/协议模版(演示demo)-孙庆.xlsx",
+      "zip": true,
+      "sha256": "c229430f1ca5b6524557cb01961b9670f33ce8d3f5e806fef499b894b43c160f",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 53
+      }
+    },
+    {
+      "path": "我的点表/协议模版(演示demo)-油车标准模型 - 不重复字段 - 副本-desc.xlsx",
+      "zip": true,
+      "sha256": "f35fcd84fa0362143cc7cfd031dbbaa09fca87010d7fbc3842854b5fa3cf04b4",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 13
+      }
+    },
+    {
+      "path": "我的点表/协议模版(演示demo)-油车标准模型 - 不重复字段 - 副本.xlsx",
+      "zip": true,
+      "sha256": "f35fcd84fa0362143cc7cfd031dbbaa09fca87010d7fbc3842854b5fa3cf04b4",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 13
+      }
+    },
+    {
+      "path": "我的点表/协议模版(演示demo)-油车标准模型 - 不重复字段.xlsx",
+      "zip": true,
+      "sha256": "bb0fba4ee37ec02052062bd1e767d8edf90c2204638c2139979a7da0d93b97a6",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 13
+      }
+    },
+    {
+      "path": "我的点表/协议模版(演示demo)-油车标准模型 - 带重复字段.xlsx",
+      "zip": true,
+      "sha256": "d6ad380d0a1dae27a2920d2c01a3288261f1997c7e5ed982550182f3fe5a7ec7",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 18
+      }
+    },
+    {
+      "path": "需求文件/协议模版(演示demo)-油车标准模型+复合帧.xlsx.mmp.xlsx",
+      "zip": true,
+      "sha256": "e737d2bfa62dcf0bef4e2c36e00943d5db831b534ae21d497e28a731cfb20bee",
+      "rows": {
+        "xl/worksheets/sheet1.xml": 26
+      }
+    }
+  ],
+  "json": [
+    {
+      "path": "pointsheet_tools/Pointsheet_info1.json",
+      "sha256": "8199434aa26da2797c5d9134ee8686681a54a9f65549f34cc061842742fc90a4",
+      "dev_points": 87,
+      "apps": []
+    },
+    {
+      "path": "rtms修改wifi上网/config.json",
+      "sha256": "72002754417d21634573fd52e0003076d36829e0755d3afa4bb2d31806748b76",
+      "dev_points": 0,
+      "apps": []
+    },
+    {
+      "path": "rtms固件/v1.2_20240411/Pointsheet_info.json",
+      "sha256": "c58c2f1d77481e57f471bfdab1e1970a6e6723b533169d25dab6bf8db3a6fc84",
+      "dev_points": 11,
+      "apps": []
+    },
+    {
+      "path": "rtms固件/v1.2_20240617/测试记录/test.json",
+      "sha256": "5b11a15306f4f3b43b90549e2dc657629740856fbdf0af0d18215b78f9b89408",
+      "dev_points": 5,
+      "apps": [
+        {
+          "nm": "dima_client",
+          "params": [
+            {
+              "nm": "B_Cell_Voltage",
+              "cbidx": 6,
+              "multiplex": {
+                "count": "B_Cell_Count",
+                "frame": [
+                  "B_Cell_Voltage_Index",
+                  "B_Cell_Voltage_N",
+                  "B_Cell_Voltage_N1",
+                  "B_Cell_Voltage_N2"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rtms固件/v1.2_20240618/Pointsheet_info.json",
+      "sha256": "81ff9f2ab5c3ffc0d08ea6d98f72bccdddc9cada76668a57881ad1e2ad262efc",
+      "dev_points": 24,
+      "apps": [
+        {
+          "nm": "dima_client",
+          "params": [
+            {
+              "nm": "B_Cell_Voltage",
+              "cbidx": 6,
+              "multiplex": {
+                "count": "B_Cell_Count",
+                "frame": [
+                  "B_Cell_Voltage_Index",
+                  "B_Cell_Voltage_N",
+                  "B_Cell_Voltage_N1",
+                  "B_Cell_Voltage_N2"
+                ]
+              }
+            },
+            {
+              "nm": "B_Cell_Temp",
+              "cbidx": 17,
+              "multiplex": {
+                "count": "B_Cell_TempSense_Count",
+                "frame": [
+                  "B_Cell_Temp_Index",
+                  "B_Cell_Temp_N",
+                  "B_Cell_Temp_N1",
+                  "B_Cell_Temp_N2",
+                  "B_Cell_Temp_N3",
+                  "B_Cell_Temp_N4",
+                  "B_Cell_Temp_N5"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rtms固件/v1.2_20240618/Pointsheet_info_multplex_frame_demo.json",
+      "sha256": "81ff9f2ab5c3ffc0d08ea6d98f72bccdddc9cada76668a57881ad1e2ad262efc",
+      "dev_points": 24,
+      "apps": [
+        {
+          "nm": "dima_client",
+          "params": [
+            {
+              "nm": "B_Cell_Voltage",
+              "cbidx": 6,
+              "multiplex": {
+                "count": "B_Cell_Count",
+                "frame": [
+                  "B_Cell_Voltage_Index",
+                  "B_Cell_Voltage_N",
+                  "B_Cell_Voltage_N1",
+                  "B_Cell_Voltage_N2"
+                ]
+              }
+            },
+            {
+              "nm": "B_Cell_Temp",
+              "cbidx": 17,
+              "multiplex": {
+                "count": "B_Cell_TempSense_Count",
+                "frame": [
+                  "B_Cell_Temp_Index",
+                  "B_Cell_Temp_N",
+                  "B_Cell_Temp_N1",
+                  "B_Cell_Temp_N2",
+                  "B_Cell_Temp_N3",
+                  "B_Cell_Temp_N4",
+                  "B_Cell_Temp_N5"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rtms固件/v1.3_20240625/客户点表.json",
+      "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+      "dev_points": 134,
+      "apps": [
+        {
+          "nm": "dima_client",
+          "params": [
+            {
+              "nm": "B_Cell_Voltage",
+              "cbidx": 1000,
+              "multiplex": {
+                "count": "B_Cell_Count",
+                "frame": [
+                  "B_Cell_Voltage_Index",
+                  "B_Cell_Voltage_N",
+                  "B_Cell_Voltage_N1",
+                  "B_Cell_Voltage_N2"
+                ]
+              }
+            },
+            {
+              "nm": "B_Cell_Temp",
+              "cbidx": 1001,
+              "multiplex": {
+                "count": "B_Cell_TempSense_Count",
+                "frame": [
+                  "B_Cell_Temp_Index",
+                  "B_Cell_Temp_N",
+                  "B_Cell_Temp_N1",
+                  "B_Cell_Temp_N2",
+                  "B_Cell_Temp_N3",
+                  "B_Cell_Temp_N4",
+                  "B_Cell_Temp_N5"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rtms固件/v1.3_20240709/dima/etc/config/config.json",
+      "sha256": "8614cc046989128b3a028b6470a479aedb2b840f2fe3c64bc45ec0a4719ab438",
+      "dev_points": 0,
+      "apps": []
+    },
+    {
+      "path": "rtms固件/v1.3_20240709/dima/opt/Pointsheet_info.json",
+      "sha256": "9be13ced062d2c3ede5415ed92043919b6ab4829ef2ffb9bd86af4558c4dbab0",
+      "dev_points": 134,
+      "apps": [
+        {
+          "nm": "dima_client",
+          "params": [
+            {
+              "nm": "B_Cell_Voltage",
+              "cbidx": 1000,
+              "multiplex": {
+                "count": "B_Cell_Count",
+                "frame": [
+                  "B_Cell_Voltage_Index",
+                  "B_Cell_Voltage_N",
+                  "B_Cell_Voltage_N1",
+                  "B_Cell_Voltage_N2"
+                ]
+              }
+            },
+            {
+              "nm": "B_Cell_Temp",
+              "cbidx": 1001,
+              "multiplex": {
+                "count": "B_Cell_TempSense_Count",
+                "frame": [
+                  "B_Cell_Temp_Index",
+                  "B_Cell_Temp_N",
+                  "B_Cell_Temp_N1",
+                  "B_Cell_Temp_N2",
+                  "B_Cell_Temp_N3",
+                  "B_Cell_Temp_N4",
+                  "B_Cell_Temp_N5"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "我的点表/Pointsheet_info.json",
+      "sha256": "7753f6d11a5aad9ef4cc9ce2f6ecbd2221abfb3ddc33f8779375d50235baa394",
+      "dev_points": 87,
+      "apps": [
+        {
+          "nm": "man_client",
+          "params": [
+            {
+              "nm": "Sr0001",
+              "cbidx": 500,
+              "multiplex": null
+            },
+            {
+              "nm": "Sr0002",
+              "cbidx": 501,
+              "multiplex": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "customer_workbook": {
+    "xl/worksheets/sheet1.xml": {
+      "field_column": "C",
+      "intersection": 128,
+      "json_only": [
+        "Battery_CSC_Count",
+        "Battery_TooOver_Voltage_Alarm",
+        "Battery_TooUnder_Voltage_Alarm",
+        "Pack_Over_Voltage_Alarm",
+        "Pack_Under_Voltage_Alarm",
+        "Total_Mileage"
+      ],
+      "workbook_only": [
+        "Cell_TooOver_Voltage_Alarm",
+        "Cell_TooUnder_Voltage_Alarm"
+      ],
+      "duplicates": {
+        "Cell_Under_Voltage_Alarm": 2,
+        "Cell_Over_Voltage_Alarm": 2,
+        "0x1801FA28": 2
+      }
+    }
+  },
+  "archive_checks": [
+    {
+      "member": "ARBEL.bin",
+      "same": true,
+      "zip_sha256": "7b4cc27c12f7888b19c8be7eee891e9f96dc3ed2ec00e2f5f4f81d6f162b4fab",
+      "directory_sha256": "7b4cc27c12f7888b19c8be7eee891e9f96dc3ed2ec00e2f5f4f81d6f162b4fab"
+    },
+    {
+      "member": "DDR_ESMT_64M0xFFFF_DTim.PPsetting",
+      "same": true,
+      "zip_sha256": "655feb23dde038c553968ea12e36ac2a020864bd55d297139c033fd2db1b67ca",
+      "directory_sha256": "655feb23dde038c553968ea12e36ac2a020864bd55d297139c033fd2db1b67ca"
+    },
+    {
+      "member": "DDR_ESMT_64M0xFFFF_tim_falcon_qspinand.bin",
+      "same": true,
+      "zip_sha256": "20ca36f6f138ce9844f4bf4e4e6d07b89d815f69fb9afa3bf79ecc1e9e25e5f1",
+      "directory_sha256": "20ca36f6f138ce9844f4bf4e4e6d07b89d815f69fb9afa3bf79ecc1e9e25e5f1"
+    },
+    {
+      "member": "DDR_WINBOND_128M0xFFFF_DTim.PPsetting",
+      "same": true,
+      "zip_sha256": "655feb23dde038c553968ea12e36ac2a020864bd55d297139c033fd2db1b67ca",
+      "directory_sha256": "655feb23dde038c553968ea12e36ac2a020864bd55d297139c033fd2db1b67ca"
+    },
+    {
+      "member": "DDR_WINBOND_128M0xFFFF_tim_falcon_qspinand.bin",
+      "same": true,
+      "zip_sha256": "c40b36d705215794b718c58b57bd94878d5fba426f6f5a551567b7e4c31c707a",
+      "directory_sha256": "c40b36d705215794b718c58b57bd94878d5fba426f6f5a551567b7e4c31c707a"
+    },
+    {
+      "member": "DDR_ZMOS_64M0xFFFF_DTim.PPsetting",
+      "same": true,
+      "zip_sha256": "655feb23dde038c553968ea12e36ac2a020864bd55d297139c033fd2db1b67ca",
+      "directory_sha256": "655feb23dde038c553968ea12e36ac2a020864bd55d297139c033fd2db1b67ca"
+    },
+    {
+      "member": "DDR_ZMOS_64M0xFFFF_tim_falcon_qspinand.bin",
+      "same": true,
+      "zip_sha256": "406399e92fd8a7ce0fccaa2e23af2e93b2e251d5209068bb9921c42bd345c3e6",
+      "directory_sha256": "406399e92fd8a7ce0fccaa2e23af2e93b2e251d5209068bb9921c42bd345c3e6"
+    },
+    {
+      "member": "DTim.PPsetting",
+      "same": true,
+      "zip_sha256": "3cda1a2c14b6ebebf620ce4273b885b4842dcec2be282c061ecfa6b3ca3ae522",
+      "directory_sha256": "3cda1a2c14b6ebebf620ce4273b885b4842dcec2be282c061ecfa6b3ca3ae522"
+    },
+    {
+      "member": "DTim.Primary",
+      "same": false,
+      "zip_sha256": "30512545338944fef8719450f26a5aacc94ca8b504ece2097fcf86bca4ea9bb7",
+      "directory_sha256": "5b4bc0156aaef69900f4d4931789b8c1e4334ef4bf8e3f233993a191f8efd389"
+    },
+    {
+      "member": "DTim.Recovery",
+      "same": false,
+      "zip_sha256": "9fdbfae5f319e6306c5f41f6f45329f3c76f3be57a17cbd8c13d584306600f16",
+      "directory_sha256": "93a5a2a5e9b8a2535eb56f9b28e3ce7300664353eebc6890965e0afd6953af3f"
+    },
+    {
+      "member": "MSA.bin",
+      "same": true,
+      "zip_sha256": "7da4dac4e8c72163546c6f5a438c06c7911030d37766238a27c984970326fca9",
+      "directory_sha256": "7da4dac4e8c72163546c6f5a438c06c7911030d37766238a27c984970326fca9"
+    },
+    {
+      "member": "oem_data.ubi",
+      "same": true,
+      "zip_sha256": "6641a2bd529f4cd7d22484c5e09b9372bbbd5f69ee8f9590b7aaa8aecdb62729",
+      "directory_sha256": "6641a2bd529f4cd7d22484c5e09b9372bbbd5f69ee8f9590b7aaa8aecdb62729"
+    },
+    {
+      "member": "RFPLUGIN.bin",
+      "same": true,
+      "zip_sha256": "23dad7af6aa96989b2ea632d853dde61febb9fe2c06970c52af9737f398f09a6",
+      "directory_sha256": "23dad7af6aa96989b2ea632d853dde61febb9fe2c06970c52af9737f398f09a6"
+    },
+    {
+      "member": "root.squashfs",
+      "same": true,
+      "zip_sha256": "d1c1f38d685c67ea98c9a96d89db1be2de557b0ba4694a1f3abf945d8b0309c7",
+      "directory_sha256": "d1c1f38d685c67ea98c9a96d89db1be2de557b0ba4694a1f3abf945d8b0309c7"
+    },
+    {
+      "member": "tim_falcon_qspinand.bin",
+      "same": true,
+      "zip_sha256": "13501a4428498605e6d6e3e81caba425665ce7252694dccd56dca0a78007fb09",
+      "directory_sha256": "13501a4428498605e6d6e3e81caba425665ce7252694dccd56dca0a78007fb09"
+    },
+    {
+      "member": "TLoader_QSPINAND.bin",
+      "same": true,
+      "zip_sha256": "e1a73a3020bfb566cc9d9322750b5c97de79479a64973aa7a5b479e25e672295",
+      "directory_sha256": "e1a73a3020bfb566cc9d9322750b5c97de79479a64973aa7a5b479e25e672295"
+    },
+    {
+      "member": "TLoader_QSPINAND_ProductBuild.bin",
+      "same": true,
+      "zip_sha256": "8f8f01d66f0ec0f0886a56c2758284955b49e6d63a06a989667c2d3133022623",
+      "directory_sha256": "8f8f01d66f0ec0f0886a56c2758284955b49e6d63a06a989667c2d3133022623"
+    },
+    {
+      "member": "tos.bin",
+      "same": true,
+      "zip_sha256": "45c4fd5f170706b6bd7df0c8f232e3d21f0d62ec41b23f48361b790263d5e99e",
+      "directory_sha256": "45c4fd5f170706b6bd7df0c8f232e3d21f0d62ec41b23f48361b790263d5e99e"
+    },
+    {
+      "member": "u-boot.bin",
+      "same": true,
+      "zip_sha256": "0940821b2f7838a40e500638381c9b1427ebee05d27015392c88764c00856243",
+      "directory_sha256": "0940821b2f7838a40e500638381c9b1427ebee05d27015392c88764c00856243"
+    },
+    {
+      "member": "ubinize-oem.cfg",
+      "same": true,
+      "zip_sha256": "9aaaa34012bb4323d51e5e7b4cef5de49968d667fb17c0097f22ce0a17335048",
+      "directory_sha256": "9aaaa34012bb4323d51e5e7b4cef5de49968d667fb17c0097f22ce0a17335048"
+    },
+    {
+      "member": "update.blf",
+      "same": true,
+      "zip_sha256": "d42de94fbfadbf9f38cd815d8e46e497369c64c997cc37e822515b61f097d013",
+      "directory_sha256": "d42de94fbfadbf9f38cd815d8e46e497369c64c997cc37e822515b61f097d013"
+    },
+    {
+      "member": "zImage",
+      "same": true,
+      "zip_sha256": "fb372d4454ba4b04d03d72112b557377da4eb35fba5f5095e501da9446c20e57",
+      "directory_sha256": "fb372d4454ba4b04d03d72112b557377da4eb35fba5f5095e501da9446c20e57"
+    },
+    {
+      "member": "zImage_nouart_lpm",
+      "same": true,
+      "zip_sha256": "71a54de6b3683aa8c06cccfa7812bac0d74eebe762d2acb85f829b85882e7009",
+      "directory_sha256": "71a54de6b3683aa8c06cccfa7812bac0d74eebe762d2acb85f829b85882e7009"
+    }
+  ],
+  "logs": [
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000001_4122090016_240701155125.txt",
+      "sha256": "c00a9d0a6a385802a46abdebd99bc437090cf25d4bc2ae1cd3e4446bd73d8462",
+      "lines": 23878,
+      "relevant_counts": {
+        "0x18e3eff3": 66,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 334
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 66
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.286
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000002_4122090016_240701155232.txt",
+      "sha256": "da6707efae841e83c53ae0b384b3d47fa2b906d322941deb2e93bcf085d99dfa",
+      "lines": 23882,
+      "relevant_counts": {
+        "0x18e3eff3": 67,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 333
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 67
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000003_4122090016_240701155339.txt",
+      "sha256": "ac2e6261a576d8e4a195466a6aebec07eab651d03f5e1b20db3d73bc48a606be",
+      "lines": 23881,
+      "relevant_counts": {
+        "0x18e3eff3": 67,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 334
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 67
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000004_4122090016_240701155446.txt",
+      "sha256": "2cfd17739489fe4d3c71974a6f7aeb652629aaf4e5704edba93f556b2eb5cdda",
+      "lines": 23881,
+      "relevant_counts": {
+        "0x18e3eff3": 66,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 333
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 66
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000005_4122090016_240701155552.txt",
+      "sha256": "9ca79b03db7722bf084f350ec28c5010ab019fdff2a586b182349428e49fbe28",
+      "lines": 23884,
+      "relevant_counts": {
+        "0x18e3eff3": 67,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 334
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 67
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000006_4122090016_240701155659.txt",
+      "sha256": "7b8c07e7c0c349fa6c9fe29444e1eb7a8edbbcb59ee5d10ad979e3427a20e853",
+      "lines": 23886,
+      "relevant_counts": {
+        "0x18e3eff3": 67,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 333
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 67
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000007_4122090016_240701155806.txt",
+      "sha256": "a9da07e2ddcd0205a978d3e49b7a7e4c1a234c5dfb93cc62a42f2da1326d4bd0",
+      "lines": 23871,
+      "relevant_counts": {
+        "0x18e3eff3": 66,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 334
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 66
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    },
+    {
+      "path": "测试记录/复用帧实车抓包-20240701/00000008_4122090016_240701155912.txt",
+      "sha256": "088b10e93b8b7dab11a2d6a5505644e5ff7517a860e8070712f53ad11f8eabbc",
+      "lines": 23887,
+      "relevant_counts": {
+        "0x18e3eff3": 67,
+        "0x18c1eff3": 667,
+        "0x18c2eff3": 333
+      },
+      "count_values": [
+        {
+          "cells": 120,
+          "temps": 18,
+          "frames": 67
+        }
+      ],
+      "indices": {
+        "0x18c1eff3": [
+          1,
+          4,
+          7,
+          10,
+          13,
+          16,
+          19,
+          22,
+          25,
+          28,
+          31,
+          34,
+          37,
+          40,
+          43,
+          46,
+          49,
+          52,
+          55,
+          58,
+          61,
+          64,
+          67,
+          70,
+          73,
+          76,
+          79,
+          82,
+          85,
+          88,
+          91,
+          94,
+          97,
+          100,
+          103,
+          106,
+          109,
+          112,
+          115,
+          118
+        ],
+        "0x18c2eff3": [
+          1,
+          7,
+          13
+        ]
+      },
+      "voltage_range": [
+        3.281,
+        3.285
+      ],
+      "temperature_range": [
+        26,
+        27
+      ]
+    }
+  ],
+  "can_backup": [
+    {
+      "name": "00000008_4122090016_240701155912.txt",
+      "same": true
+    },
+    {
+      "name": "00000007_4122090016_240701155806.txt",
+      "same": true
+    },
+    {
+      "name": "00000006_4122090016_240701155659.txt",
+      "same": true
+    },
+    {
+      "name": "00000005_4122090016_240701155552.txt",
+      "same": true
+    },
+    {
+      "name": "00000004_4122090016_240701155446.txt",
+      "same": true
+    },
+    {
+      "name": "00000003_4122090016_240701155339.txt",
+      "same": true
+    },
+    {
+      "name": "00000002_4122090016_240701155232.txt",
+      "same": true
+    },
+    {
+      "name": "00000001_4122090016_240701155125.txt",
+      "same": true
+    }
+  ],
+  "simulators": [
+    {
+      "path": "测试记录/复用模拟测试-20240702/模拟器批量发送-2.can",
+      "rows": 40,
+      "indices": [
+        1,
+        4,
+        7,
+        10,
+        13,
+        16,
+        19,
+        22,
+        25,
+        28,
+        31,
+        34,
+        37,
+        40,
+        43,
+        46,
+        49,
+        52,
+        55,
+        58,
+        61,
+        64,
+        67,
+        70,
+        73,
+        76,
+        79,
+        82,
+        85,
+        88,
+        91,
+        94,
+        97,
+        100,
+        103,
+        106,
+        109,
+        112,
+        115,
+        118
+      ],
+      "first_values_little_endian": [
+        3.281,
+        3.282,
+        3.283
+      ],
+      "sequence_1_4_118": true
+    },
+    {
+      "path": "测试记录/复用模拟测试-20240702/模拟器批量发送.can",
+      "rows": 119,
+      "indices": [
+        1,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122
+      ],
+      "first_values_little_endian": [
+        0.256,
+        0.512,
+        0.768
+      ],
+      "sequence_1_4_118": false
+    }
+  ],
+  "pcap": [
+    {
+      "path": "测试记录/20260907联网问题/gb1.cap",
+      "sha256": "31776e2c6bbf0df34382523bf774d7d8522df9280414518b98f3d10af7c003cc",
+      "linktype": 113,
+      "packets": 63,
+      "control_packets": [
+        {
+          "packet": 1,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 2,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 8,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 11,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 12,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 13,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 19,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 22,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 23,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 24,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 30,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 33,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 34,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 35,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 39,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 44,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 45,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 46,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 52,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 55,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 56,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 57,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 63,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        }
+      ],
+      "payload_packets": [
+        {
+          "packet": 4,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 33
+        },
+        {
+          "packet": 6,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 69
+        },
+        {
+          "packet": 10,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 15,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 17,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 94
+        },
+        {
+          "packet": 21,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 326
+        },
+        {
+          "packet": 26,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 33
+        },
+        {
+          "packet": 28,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 69
+        },
+        {
+          "packet": 32,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 37,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 41,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 94
+        },
+        {
+          "packet": 43,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 326
+        },
+        {
+          "packet": 48,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 33
+        },
+        {
+          "packet": 50,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 69
+        },
+        {
+          "packet": 54,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 59,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 61,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 94
+        }
+      ],
+      "streams": [
+        {
+          "role": "device",
+          "bytes": 88,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 254,
+              "payload_length": 8,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 69,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 381,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            },
+            {
+              "command": 2,
+              "response": 254,
+              "payload_length": 301,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 94,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 88,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 254,
+              "payload_length": 8,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 69,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 381,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            },
+            {
+              "command": 2,
+              "response": 254,
+              "payload_length": 301,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 94,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 88,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 254,
+              "payload_length": 8,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 69,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 55,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 94,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        }
+      ]
+    },
+    {
+      "path": "测试记录/20260907联网问题/gb2.cap",
+      "sha256": "f68eafd05ba0db8c2b3f3dfc5a081feee59c7588d68214e345a5ef1e8d36f2a3",
+      "linktype": 113,
+      "packets": 56,
+      "control_packets": [
+        {
+          "packet": 1,
+          "role": "unknown",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 2,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 3,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 9,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 12,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 13,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 14,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 20,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 23,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 24,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 25,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 31,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 34,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 35,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 36,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 42,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 45,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 46,
+          "role": "device",
+          "flags": 2,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 47,
+          "role": "remote",
+          "flags": 18,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 53,
+          "role": "remote",
+          "flags": 17,
+          "payload_bytes": 0
+        },
+        {
+          "packet": 56,
+          "role": "remote",
+          "flags": 4,
+          "payload_bytes": 0
+        }
+      ],
+      "payload_packets": [
+        {
+          "packet": 5,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 33
+        },
+        {
+          "packet": 7,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 69
+        },
+        {
+          "packet": 11,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 16,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 18,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 94
+        },
+        {
+          "packet": 22,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 326
+        },
+        {
+          "packet": 27,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 33
+        },
+        {
+          "packet": 29,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 69
+        },
+        {
+          "packet": 33,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 38,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        },
+        {
+          "packet": 40,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 94
+        },
+        {
+          "packet": 44,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 326
+        },
+        {
+          "packet": 49,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 33
+        },
+        {
+          "packet": 51,
+          "role": "remote",
+          "flags": 24,
+          "payload_bytes": 69
+        },
+        {
+          "packet": 55,
+          "role": "device",
+          "flags": 24,
+          "payload_bytes": 55
+        }
+      ],
+      "streams": [
+        {
+          "role": "device",
+          "bytes": 88,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 254,
+              "payload_length": 8,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 69,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 381,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            },
+            {
+              "command": 2,
+              "response": 254,
+              "payload_length": 301,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 94,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 88,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 254,
+              "payload_length": 8,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 69,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 381,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            },
+            {
+              "command": 2,
+              "response": 254,
+              "payload_length": 301,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 94,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "device",
+          "bytes": 88,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 254,
+              "payload_length": 8,
+              "bcc_valid": true
+            },
+            {
+              "command": 1,
+              "response": 254,
+              "payload_length": 30,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        },
+        {
+          "role": "remote",
+          "bytes": 69,
+          "gaps": 0,
+          "frames": [
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 0,
+              "bcc_valid": true
+            },
+            {
+              "command": 4,
+              "response": 1,
+              "payload_length": 19,
+              "bcc_valid": true
+            }
+          ],
+          "unparsed_bytes": 0
+        }
+      ]
+    }
+  ]
+}
