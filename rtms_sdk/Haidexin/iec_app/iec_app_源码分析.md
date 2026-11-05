@@ -1,28 +1,38 @@
 # iec_app 源码逻辑全景分析
 
-> 核对基线：`rtms_sdk` 仓库分支 `rk3568_ubuntu_20241218`，提交 `3be7891e`（2026-10-29 核验）；源码目录 `apps/iec_app`。本文依据该提交的源码、CMake 和随附配置静态分析。流程图表达代码中的控制和数据调用关系，不代表已在设备上完成联调。下文的 `文件:行号` 均相对 `apps/iec_app`。
+> 核对基线：`rtms_sdk` 仓库分支 `rk3568_ubuntu_20241218`，提交 `5c4d2e01`（2026-11-05 核验）；源码目录 `apps/iec_app`。本文依据该提交的源码、CMake 和随附配置静态分析。流程图表达代码中的控制和数据调用关系，不代表已在设备上完成联调。下文的 `文件:行号` 均相对 `apps/iec_app`。
 
 <!-- rtms-analysis-guide:start -->
 
-### 本次源码同步核验（2026-10-29）
+### 本次源码同步核验（2026-11-05）
 
-与旧基线 `dcd34abb` 对比，当前 `3be7891e` 在本项目有 13 次提交、25 个变更文件，已跟踪源码与该提交一致；核验范围不包含未跟踪的压缩包。核对范围包含入口/构建、两份配置样例、MQTT/HTTP/数据生成、浙江任务与参数模块，以及主站工具 ASDU 解析器。CAN/Modbus/GPS、SQLite、安全/IEC 底层和点表装载模块在该范围未变，原数据汇聚架构继续成立。
+本次核验本地源码 `/home/tronlong/lyp/code/rtms_sdk`，从上次基线 `3be7891e` 更新到 `5c4d2e01`。新增 4 次提交（均为 2026-11-03），整个 SDK 的净变更仅涉及本项目 3 个文件，应用版本由 `2.30` 升至 `2.31`。核验时源码工作区无已跟踪或未跟踪变更；结论限于本地 HEAD，未查询远端仓库。
 
-本次变更的对应分析位置如下（25 个文件按职责归组）：
-
-| 变更范围 | 本文对应位置 |
+| 变更文件 | 最终行为与本文对应位置 |
 | --- | --- |
-| `CMakeLists.txt`、`main.c`、`general_config.h`、通用配置样例 | 第 2～4 节、第 6 节辽宁分支 |
-| `data_process.c/.h`、`http_login.c/.h`、`mqttLayer.c/.h` | 第 6 节辽宁、福建、重庆及上报条件 |
-| `iec_zhejiang.c/.h`、`iec_zj_param.c`、`ioLayer.c/.h`、浙江参数样例 | 第 5 节浙江参数、周期、补传、分帧；第 10.7 节排障 |
-| `docs/` 内浙江方案、主站需求及两份新增辽宁需求资料 | 以上协议分析的辅助对照，以实际发送/接收代码为准 |
-| console/GUI 的两个 `asdu.py`、两个 README 和工具目录主站需求 | 本节 COT 标识说明；第 5 节周期/补传与召测的区分 |
+| `CMakeLists.txt` | 版本升至 2.31；依赖、构建选项和安装清单未变，见第 2 节。 |
+| `src/mqttLayer/mqttLayer.c` | 冀北拓扑请求/响应及数据 topic 改用 `mqtt_client_id`；在线更新使用 `mqtt2_device_id[0]`，见第 6 节和第 10.5 节。 |
+| `src/secLayer/secLayer.c` | 冀北纳入 MQTT 两字节应用长度及接收回调，认证 ESN 改从芯片序列号生成；新转换函数仍有偏移问题，见第 6、8 节。 |
 
-本次用正文 Mermaid 替换旧浙江任务图和 MQTT 状态图；目录内对应旧 PNG 保留为历史图，不再作为当前流程依据。其余四图表达的主链路未发生结构变化，地区细节以更新正文为准；启动图内嵌行号仍属旧基线，追源码请使用正文引用。主站 console/GUI 解析器均已区分 `0x01` 周期/补传与 `0x52` 召测；`ioLayer.h` 的补传枚举注释仍写 `0x52`，本报告按 `.c` 实际赋值 `0x01` 说明（`src/ioLayer/ioLayer.h:74`，`src/ioLayer/iec_zhejiang.c:1759-1764`）。本次为本地源码静态核验，未连接设备或平台做协议回归。
+逐项比对 171 个项目已跟踪文件，其中 168 个与旧基线内容相同；47 个 C 源文件的覆盖索引仍适用。入口、CAN/Modbus/GPS、点表与数据生成、HTTP、SQLite、IEC/浙江任务和参数、配置样例及主站工具均未变；SDK 顶层构建、应用入口和 RK3568 工具链脚本也未变。三份配置 JSON 均通过语法解析。已刷新本次变更导致的 MQTT/安全层引用行号；新增问题以最终源码和局部 ESN 函数探针交叉核验，不能由提交标题推定联调通过。四个提交的最终效果如下；ESN 局部复现见第 8 节。
+
+| 提交（均为 2026-11-03） | 实际修改 | 最终效果与注意点 |
+| --- | --- | --- |
+| `c8b42853` | 冀北加入安全层 MQTT 格式分支；增加芯片序列号转 ESN 的函数并在 `0x58` 请求处理中调用 | 保留于当前源码；两字节应用长度、MQTT 接收回调、拒绝应用类型 1～8 的行为均已改变；ESN 函数仍有下述缺陷 |
+| `23b9a006` | 版本升为 2.31；冀北退出按终端 ID 构造 topo topic 的分支 | topo 添加/更新请求、响应订阅与响应匹配转为 `mqtt_client_id`；这个提交本身尚未修改 `datas` topic |
+| `7f724ef1` | 冀北进入设备状态更新的多地区外层分支；调整一条日志 | 原已存在的冀北单设备内层分支开始可达，设备状态的 ID 来源改为 `mqtt2_device_id[0]`；日志删去冀北不代表取消冀北设备添加支持 |
+| `5c4d2e01` | 冀北 `datas` topic 改为 `mqtt_client_id` | 最后补齐数据上报 topic；没有再次修改 updatedevice JSON |
+
+以上提交没有回滚前一个提交的功能；需要区分中间提交与最终效果，不能仅依据标题认定 `23b9a006` 已改完全部 topic 或 `5c4d2e01` 又修改了状态 JSON。
+
+
+净差异共增加 101 行、删除 27 行；完整核验提交为 `5c4d2e01c194e7f360b80072e25da23fc62a74d0`。可用 `git diff 3be7891e..5c4d2e01 -- apps/iec_app` 复核。
+
+目录内旧 `浙江任务流程.png`、`MQTT状态流程.png` 自上次核验起已由正文 Mermaid 替代，仅保留为历史图。其余四图已重新目视核对，主链路仍适用；启动图内嵌行号属于旧基线，追源码请使用正文引用。主站 console/GUI 解析器仍区分 `0x01` 周期/补传与 `0x52` 召测；`ioLayer.h` 补传枚举注释仍写 `0x52`，本文按 `.c` 实际赋值 `0x01` 说明（`src/ioLayer/ioLayer.h:74`，`src/ioLayer/iec_zhejiang.c:1759-1764`）。本次未编译完整应用，未连接目标设备、安全芯片或平台做协议回归。
 
 ## 文档目录
 
-本报告对应 `rtms_sdk/apps/iec_app/` 在 `3be7891e` 的源码；跨项目关系见[源码分析总览](../../源码分析总览.md)。下文原章节编号保留，先用概述、目录、架构、模块和流程五节建立整体脉络。
+本报告对应 `rtms_sdk/apps/iec_app/` 在 `5c4d2e01` 的源码；跨项目关系见[源码分析总览](../../源码分析总览.md)。下文原章节编号保留，先用概述、目录、架构、模块和流程五节建立整体脉络。
 
 - [项目概述](#project-overview)
 - [源码目录总览](#source-overview)
@@ -128,7 +138,7 @@ flowchart TD
 
 ## 2. 构建与代码分区
 
-`CMakeLists.txt:1-62` 定义版本 `2.30`、目标 `iec_app`，递归收集 `src/*.c`，依赖 nanomsg、cjson、cn-cbor、curl、sqlite，链接 pthread、rt、stdc++。交叉编译只接受 `QL_MODULE_PLATFORM=RK3568_UBUNTU` 分支。构建生成启动级别 `1` 的 JSON；安装可执行程序到 `usr/local/bin`，安装 `iec_app_general.json`、`iec_app_pointsheet.json`、`iec_app_zj_paras.json` 到 `usr/local/etc`，并安装指定动态库。顶层 `apps/CMakeLists.txt:21` 纳入本项目。新增 `ZJ_PARAM_PRESET_APPLY_IMMEDIATELY` 构建选项，默认 `ON`，决定浙江参数是否预置即生效并落盘（`CMakeLists.txt:10-14`）。
+`CMakeLists.txt:1-62` 定义版本 `2.31`、目标 `iec_app`，递归收集 `src/*.c`，依赖 nanomsg、cjson、cn-cbor、curl、sqlite，链接 pthread、rt、stdc++。交叉编译只接受 `QL_MODULE_PLATFORM=RK3568_UBUNTU` 分支。构建生成启动级别 `1` 的 JSON；安装可执行程序到 `usr/local/bin`，安装 `iec_app_general.json`、`iec_app_pointsheet.json`、`iec_app_zj_paras.json` 到 `usr/local/etc`，并安装指定动态库。顶层 `apps/CMakeLists.txt:21` 纳入本项目。`ZJ_PARAM_PRESET_APPLY_IMMEDIATELY` 构建选项，默认 `ON`，决定浙江参数是否预置即生效并落盘（`CMakeLists.txt:10-14`）。
 
 | 目录/文件 | 代码职责 | 主要入口 |
 | --- | --- | --- |
@@ -219,7 +229,7 @@ CAN 接收线程按 3 个通道轮询，解析帧后同时调用 `parse_common_m
 
 ![IEC收发流程](./IEC收发流程.png)
 
-安全链路接收时，链路层缓存流数据并按 `0xEB...0xD7` 帧头尾、长度和校验拆包；透传时直接交安全层（`src/linkLayer/linkLayer.c:327-426`）。安全层依模式解密/分派管理工具或主站报文：应用类型 `0x00-0x08` 进入主站 IEC/MQTT 数据处理，`0x20-0x2F` 走网关处理，`0x30-0x4F` 走管理工具处理，`0x50-0x7F` 走主站管理处理；透传模式把数据交 IEC 或 MQTT 已注册的回调（`src/secLayer/secLayer.c:1661-1803`）。安全模式下，TCP 连通并不立即向 IEC/MQTT 报告“上层已连接”；收到主站 `0x60` 认证应用类型且后续条件满足时，才触发上层连接回调（`src/secLayer/secLayer.c:1097-1134,1805-1836`）。在 ARM/AArch64 上，`startSecLayer` 仍调用 `s1161y_init`，这一点不以 `secure_mode=transparent` 为条件（`src/secLayer/secLayer.c:1980-2010`）。
+安全链路接收时，链路层缓存流数据并按 `0xEB...0xD7` 帧头尾、长度和校验拆包；透传时直接交安全层（`src/linkLayer/linkLayer.c:327-426`）。安全层依模式解密/分派管理工具或主站报文：应用类型 `0x00-0x08` 进入主站 IEC/MQTT 数据处理，`0x20-0x2F` 走网关处理，`0x30-0x4F` 走管理工具处理，`0x50-0x7F` 走主站管理处理；透传模式把数据交 IEC 或 MQTT 已注册的回调（`src/secLayer/secLayer.c:1729-1871`）。安全模式下，TCP 连通并不立即向 IEC/MQTT 报告“上层已连接”；收到主站 `0x60` 认证应用类型且后续条件满足时，才触发上层连接回调（`src/secLayer/secLayer.c:1138-1175,1873-1904`）。在 ARM/AArch64 上，`startSecLayer` 仍调用 `s1161y_init`，这一点不以 `secure_mode=transparent` 为条件（`src/secLayer/secLayer.c:2048-2078`）。
 
 IEC 101 与 104 在 `iecLayerRecvCb` 分流。IEC 104 接收端识别 I/S/U 帧并投递到消息队列，处理线程管理序号、启动/停止/测试帧、T1/T2/T3 定时及发送窗口；I 帧 ASDU 解析 TI、VSQ、COT、COA、IOA 后回调 IO 层。IEC 101 使用独立的链路控制、确认及一级/二级数据流程（`src/iecLayer/iecLayer.c:200-214`，`src/iecLayer/iec104.c:450-620`，`src/iecLayer/iec101.c:413-610`）。
 
@@ -291,7 +301,7 @@ flowchart TD
     lost --> tcp
 ```
 
-`startMqttLayer` 默认只创建 `mqttLinkProcess` 线程；独立发布线程由 `ENABLE_MQTT_PUB_TASK` 控制，当前宏值为 `0`，所以 READY 状态同一循环中调用 `MQTTYield` 和 `mqttPubProcess`（`src/mqttLayer/mqttLayer.h:15-31`，`src/mqttLayer/mqttLayer.c:2670-2709,2842-2867`）。接收字节进入队列，MQTT 客户端从队列取数据；响应主题由 `mqttMessageHandler` 分派到添加/更新设备解析器（`src/mqttLayer/mqttLayer.c:450-519,2796-2821`）。
+`startMqttLayer` 默认只创建 `mqttLinkProcess` 线程；独立发布线程由 `ENABLE_MQTT_PUB_TASK` 控制，当前宏值为 `0`，所以 READY 状态同一循环中调用 `MQTTYield` 和 `mqttPubProcess`（`src/mqttLayer/mqttLayer.h:15-31`，`src/mqttLayer/mqttLayer.c:2676-2715,2848-2873`）。接收字节进入队列，MQTT 客户端从队列取数据；响应主题由 `mqttMessageHandler` 分派到添加/更新设备解析器（`src/mqttLayer/mqttLayer.c:450-520,2802-2827`）。
 
 | 配置值 | 源码分支与上报要点 |
 | --- | --- |
@@ -300,25 +310,46 @@ flowchart TD
 | `mqtt_ningxia`、`mqtt_hunan`、`mqtt_henan`、`mqtt_xinjiang`、`mqtt_chongqing` | 地区专用拓扑 JSON、设备 ID 匹配及数据/状态/事件生成函数；主题和服务类型不完全相同。 |
 | `mqtt_fujian` | 采用 `/v1/{termId}/topo/request` 和 `/v1/{termId}/topo/response` 类型的拓扑请求/响应，解析 `CMD_TOPO_*`。 |
 | `mqtt_liaoning` | HTTP 取得 edgeId，边设备上线、四端设备拓扑，遥测与事件使用不同主题；见本节详述。 |
-| `mqtt_jibei` | 单设备 ID 处理，登录使用芯片序列号；有专用上报函数。 |
+| `mqtt_jibei` | HTTP 以芯片序列号登录；topic 使用返回的 `mqtt_client_id`，设备状态及数据使用 `mqtt2_device_id[0]`；安全层使用两字节应用长度，详见下文。 |
 
-上述差异来自 `main.c:358-379`、`src/mqttLayer/mqttLayer.c:66-519,1553-1716,1791-2709`。除旧协议外，发布流程按点表中的周期或变化触发生成地区 JSON；READY 的 `MQTTYield` 时间新协议为 5 秒、旧协议为 30 秒，因此代码循环节奏不同（`src/mqttLayer/mqttLayer.c:1706-1777,2670-2709`）。发布前一般要求底层连接且状态为 READY。环境变量 `TEST_MQTT_JSON` 存在且首字符不是 `0` 时进入测试 JSON 循环，填入测试设备 ID 并跳过真实登录与连接状态检查；这是代码里的测试路径，不能据此证明真实平台可用（`src/mqttLayer/mqttLayer.h:10-14`，`src/mqttLayer/mqttLayer.c:1811-1827`）。
+上述差异来自 `main.c:358-379`、`src/mqttLayer/mqttLayer.c:66-520,1554-1717,1792-2715`。除旧协议外，发布流程按点表中的周期或变化触发生成地区 JSON；READY 的 `MQTTYield` 时间新协议为 5 秒、旧协议为 30 秒，因此代码循环节奏不同（`src/mqttLayer/mqttLayer.c:1707-1778,2676-2715`）。发布前一般要求底层连接且状态为 READY。环境变量 `TEST_MQTT_JSON` 存在且首字符不是 `0` 时进入测试 JSON 循环，填入测试设备 ID 并跳过真实登录与连接状态检查；这是代码里的测试路径，不能据此证明真实平台可用（`src/mqttLayer/mqttLayer.h:10-14`，`src/mqttLayer/mqttLayer.c:1812-1828`）。
+
+### 冀北 MQTT：区分终端 ID、client ID、设备 ID 和认证 ESN
+
+启动先读取 8 字节芯片序列号，转成 16 字符小写十六进制字符串交 `httpLoginEx`；HTTP 结果中的 `client_id` 来自 `value.gatewayId`，启动代码只将它写入 `mqtt_client_id`；返回地址的解析被 `#if 0` 禁用，连接地址与端口仍使用通用配置。终端 ID 仍从通用配置或 `/opt/conf.ini` 来，不能把两者视为同一个身份（`main.c:620-660,401-404`，`src/http/http_login.c:44-102,277-302`）。最终 topic 使用如下：
+
+| 操作 | topic 或身份来源 |
+| --- | --- |
+| 添加/更新设备请求 | `/v1/devices/{mqtt_client_id}/topo/add`、`/topo/update` |
+| 添加/更新响应订阅及接收匹配 | `/v1/devices/{mqtt_client_id}/topo/addResponse`、`/topo/updateResponse` |
+| 数据发布 | 遥测与状态使用 `/v1/devices/{mqtt_client_id}/datas`；按服务及点表条件生成 JSON |
+| 添加响应保存的设备 ID | `mqtt2_device_id[0]`；供在线更新与专用数据生成使用 |
+
+终端 `pTermId` 还用于冀北 topo 添加 JSON 的 `nodeId/name/description`；添加响应按 `JIBEI_MODEL_ALL` 匹配并保存业务设备 ID（`src/mqttLayer/mqttLayer.c:166-169,2304-2318`）。
+
+以上依据 `src/mqttLayer/mqttLayer.c:66-160,450-520,986-1068,1949-2030,2152-2175,2504-2535`。专用发布函数固定使用 `datas`，不应照其他地区推导出 `events/alarms` topic。冀北调度数组虽然长度为 3，却仅初始化 `datas/status`，第三项为 NULL；生成器仅显式设置 `analog/discrete` 两种 serviceId，NULL 在遍历入口被拒绝，不能据此宣称存在独立事件上报链路（`src/mqttLayer/mqttLayer.c:1696-1709`，`src/data_process/data_process.c:6623-6626,8152-8241`）。
+
+在线更新实际消息为 `{"mid":10001,"deviceStatuses":[{"deviceId":"<mqtt2_device_id[0]>","status":"online"}]}`。旧代码虽有冀北内层组包分支，却未在外层条件包含冀北，实际落到 `device_id` 的旧协议路径；本次补上外层条件后才使用拓扑返回的设备 ID（`src/mqttLayer/mqttLayer.c:2525-2535,2604-2610,2655-2669`）。请求、订阅与响应匹配同时切换至 client ID，现场核验不能只检查 `datas`。
+
+安全模式下，冀北应用数据区长度从 IEC 式一字节改为 MQTT 式两字节（高字节在前），加密前明文及未加密安全包均如此。应用类型 `0x00` 按两字节长度向 MQTT 接收回调投递；`0x01-0x08` 则明确返回不支持，而非进入 IEC 专用处理（`src/secLayer/secLayer.c:31-144,1247-1280,1283-1720`）。这是安全层包格式，与 `secure_mode=transparent` 的直接转交路径应分开理解。
+
+主站认证 `0x58` 请求的 `0x59` 响应包含终端 ID、28 字节 ESN 和 8 字节芯片序列号；其中 ESN 来源由终端 ID 改为芯片序列号，其他协议仍用终端 ID（`src/secLayer/secLayer.c:942-962,1098-1140`）。但新函数循环实际复制 `chipSnStr[1..16]`：丢掉首字符且带入字符串结尾 NUL，不能写成“ESN 已正确生成”。此外 `char` 字节配 `%02x` 在 signed-char 编译下可符号扩展。已用抽取的真实函数及芯片桩复现，详见第 8 节；完整认证是否通过仍需芯片与平台验证。
 
 ### 辽宁 MQTT：边设备身份与四个端设备
 
 新增 `remote_proto=mqtt_liaoning`，映射 `PROTO_MQTT_LIAONING`。启动先以 `/opt/conf.ini` 读出的原始 `dev:id` 作 HTTP 认证 `body.sn`，不以通用 JSON 的 `terminal_id` 替代；返回 `code=2000` 且 `value.devId` 非空后保存到 `edge_id`，供 MQTT topic 前缀使用。失败每 10 秒重试，阻塞远端 MQTT 初始化。该认证只取 devId，MQTT 地址、端口、client ID、用户名和口令仍用通用配置（`main.c:375-378,464-466,611-619`，`src/http/http_login.c:305-405`）。`edge_id` 为运行时认证结果，不是新增的 JSON 读取项。
 
-辽宁在订阅 `/v1/{edgeId}/device/response` 和 `/v1/{edgeId}/topo/response` 后，先发送 `EVENT_LINKUP` 到 `/v1/{edgeId}/device/request`；响应须满足 `type=EVENT_LINKUP`、`code=200`、`deviceId=edgeId`，才继续 `CMD_TOPO_ADD → CMD_TOPO_UPDATE → READY`。`rsv1-rsv4` 是四个端设备 nodeId（机组、车辆、市电断路器、机组断路器），`rsv5-rsv8` 是对应名称；拓扑返回的四个端设备 deviceId 均齐备才完成添加（`src/mqttLayer/mqttLayer.c:345-445,1985-2115,2309-2341,2605-2632`）。通用 JSON 示例补充了 HTTP 地址和这八个字段，但仍须按现场选择协议与填写实际身份。
+辽宁在订阅 `/v1/{edgeId}/device/response` 和 `/v1/{edgeId}/topo/response` 后，先发送 `EVENT_LINKUP` 到 `/v1/{edgeId}/device/request`；响应须满足 `type=EVENT_LINKUP`、`code=200`、`deviceId=edgeId`，才继续 `CMD_TOPO_ADD → CMD_TOPO_UPDATE → READY`。`rsv1-rsv4` 是四个端设备 nodeId（机组、车辆、市电断路器、机组断路器），`rsv5-rsv8` 是对应名称；拓扑返回的四个端设备 deviceId 均齐备才完成添加（`src/mqttLayer/mqttLayer.c:345-445,1987-2117,2312-2344,2611-2638`）。通用 JSON 示例补充了 HTTP 地址和这八个字段，但仍须按现场选择协议与填写实际身份。
 
-遥测发布到 `/v1/{edgeId}/service/data`，JSON `type=REP_DATA`、`param.method=analog`；遥信和事件发布到 `/v1/{edgeId}/service/event`，分别为 `EVENT_DATA + discrete + type="1"` 与 `EVENT_DATA + event + type="2"`。消息体 deviceId 使用拓扑返回的端设备 ID，时间戳为本地格式字符串，mid 由递增计数器产生；模型和 idtype 匹配继续影响组包（`src/mqttLayer/mqttLayer.c:1172-1268`，`src/data_process/data_process.c:8645-9106`）。
+遥测发布到 `/v1/{edgeId}/service/data`，JSON `type=REP_DATA`、`param.method=analog`；遥信和事件发布到 `/v1/{edgeId}/service/event`，分别为 `EVENT_DATA + discrete + type="1"` 与 `EVENT_DATA + event + type="2"`。消息体 deviceId 使用拓扑返回的端设备 ID，时间戳为本地格式字符串，mid 由递增计数器产生；模型和 idtype 匹配继续影响组包（`src/mqttLayer/mqttLayer.c:1173-1269`，`src/data_process/data_process.c:8645-9106`）。
 
 ### 福建 MQTT：统一发布主题、逐事件报文
 
-福建遥测、遥信与事件均发布到 `/v1/{termId}/service/data`。事件 `serviceIndex=2` 改走 `json_work_datas_generate_mqtt_fujian_events`，一次收集本轮全部触发事件，再逐条发布；每条只含一个事件，避免一个设备本轮仅报第一条。根字段为 `type=CMD_REPORTEVENT`、数值时间戳、expire、deviceId、mid；`param.cmd=event`，`param.data` 平铺设备分类字段及 `abnormalValue/alarmLevel/alarmTime/alertContent/measType`，不套用遥测的 measData 数组。当前 `alarmLevel="0"`、`alertContent=""`；数据与事件共用进程内递增的 `g_fujian_mid` 序列（重启重新计数）；同轮去重靠 `time_pub2`，普通模式仍要求底层在线且 READY（`src/mqttLayer/mqttLayer.c:1071-1169`，`src/data_process/data_process.c:5717-5945,8526-8642`）。
+福建遥测、遥信与事件均发布到 `/v1/{termId}/service/data`。事件 `serviceIndex=2` 改走 `json_work_datas_generate_mqtt_fujian_events`，一次收集本轮全部触发事件，再逐条发布；每条只含一个事件，避免一个设备本轮仅报第一条。根字段为 `type=CMD_REPORTEVENT`、数值时间戳、expire、deviceId、mid；`param.cmd=event`，`param.data` 平铺设备分类字段及 `abnormalValue/alarmLevel/alarmTime/alertContent/measType`，不套用遥测的 measData 数组。当前 `alarmLevel="0"`、`alertContent=""`；数据与事件共用进程内递增的 `g_fujian_mid` 序列（重启重新计数）；同轮去重靠 `time_pub2`，普通模式仍要求底层在线且 READY（`src/mqttLayer/mqttLayer.c:1072-1170`，`src/data_process/data_process.c:5717-5945,8526-8642`）。
 
 ### 重庆 MQTT：恢复状态与告警的主题顺序
 
-`mqttPubMultiplex` 的重庆分支由旧的 `datas/alarms/events` 顺序改回 `datas/events/alarms`：普通数据、开合闸状态、告警分别传入索引 0/1/2。现场点表的 `topicType` 要与当前顺序一起核对，不能沿用旧分支“状态与告警对调”的说明（`src/mqttLayer/mqttLayer.c:1676-1694`）。
+`mqttPubMultiplex` 的重庆分支由旧的 `datas/alarms/events` 顺序改回 `datas/events/alarms`：普通数据、开合闸状态、告警分别传入索引 0/1/2。现场点表的 `topicType` 要与当前顺序一起核对，不能沿用旧分支“状态与告警对调”的说明（`src/mqttLayer/mqttLayer.c:1677-1695`）。
 
 <a id="analysis-7"></a>
 
@@ -341,10 +372,75 @@ flowchart TD
 ## 8. 有源码证据的限制和核对点
 
 1. **配置和启动失败路径**：通用 JSON、点表、SQLite、管理工具通道启动失败会使 `main` 退出；idtype 文件缺失只警告。`iec_app_idtype.json` 未列入当前 CMake 安装规则。参见 `main.c:539-578`、`src/data_process/data_mng.c:8-36`、`CMakeLists.txt:59-62`。
-2. **运行副作用**：ARM/AArch64 的 `startSecLayer` 初始化 S1161Y；IEC 时钟同步执行 `date -s` 并向 MCU 发送设时命令，`QRP=1` 复位命令最终会使整个进程退出；浙江参数默认在预置通过后即可重写配置文件。MQTT CONNECT 多次失败会调用 `systemctl restart Linux_tunnel.service`；宁夏分支长期无法建立底层连接时还会结束 `ctl_svr`、`proxy_client` 进程。参见 `src/secLayer/secLayer.c:1980-2010`、`src/ioLayer/ioLayer.c:587-874`、`src/iecLayer/iec101.c:691-700`、`src/iecLayer/iec104.c:689-700`、`src/ioLayer/iec_zj_param.c:1085-1124`、`src/mqttLayer/mqttLayer.c:1830-1923`。
+2. **运行副作用**：ARM/AArch64 的 `startSecLayer` 初始化 S1161Y；IEC 时钟同步执行 `date -s` 并向 MCU 发送设时命令，`QRP=1` 复位命令最终会使整个进程退出；浙江参数默认在预置通过后即可重写配置文件。MQTT CONNECT 多次失败会调用 `systemctl restart Linux_tunnel.service`；宁夏分支长期无法建立底层连接时还会结束 `ctl_svr`、`proxy_client` 进程。参见 `src/secLayer/secLayer.c:2048-2078`、`src/ioLayer/ioLayer.c:587-874`、`src/iecLayer/iec101.c:691-700`、`src/iecLayer/iec104.c:689-700`、`src/ioLayer/iec_zj_param.c:1085-1124`、`src/mqttLayer/mqttLayer.c:1831-1924`。
 3. **日志中的敏感字段**：`GetEncConfig` 记录 `devSecret`，MQTT 初始化成功路径记录配置中的 `password`。这是当前源码行为，部署时应审视日志访问权限（`src/config/ini_process.c:43`，`main.c:498-511`）。
 4. **运行可观察性**：主线程没有监控四个订阅/存储工作线程的后续退出；成功调用 `pthread_create` 仅说明线程已创建。静态阅读无法证明外部发布进程、平台响应、设备节点、时钟与权限在目标机上均满足要求（`main.c:579-673`）。
 5. **测试覆盖**：当前 `CMakeLists.txt` 没有 `enable_testing` 或测试目标；源码含 S1161Y 测试入口及 MQTT JSON 测试模式，但它们不等于 IEC、各地区 MQTT、冻结回放的完整自动化验证。
+6. **冀北新 ESN 转换仍需修复核验**：`chipSerialNumber2Esn` 的索引由 16 开始，复制的是十六进制字符串第 2 字符至终止 NUL。局部函数探针输入芯片字节 `01 23 45 67 09 12 34 56`，输出前 16 字节为 `123456709123456` 加 NUL，未保留完整 16 字符。高位字节还有 signed-char 下的格式化风险。函数读取芯片失败仅记录日志并返回，调用者仍继续使用初始化为零的 ESN；不能只以进程启动成功判断认证身份正确（`src/secLayer/secLayer.c:942-962,1115-1127`）。
+
+### 冀北 ESN 局部复现证据
+
+主机复现：将源码中的完整 `chipSerialNumber2Esn` 原样抽取，仅以桩替换芯片接口、屏蔽日志，生成 `/tmp/iec_app_esn_probe.c`，分别用 `cc -Wall -Wextra -fsigned-char`、`cc -Wall -Wextra -funsigned-char` 编译并执行。
+
+| 桩返回的 8 字节序列号 | 无符号 char 实际 ESN 前 16 字节 | 有符号 char 实际 ESN 前 16 字节 |
+| --- | --- | --- |
+| `01 23 45 67 09 12 34 56` | ASCII `123456709123456` + NUL | 同左 |
+| `81 23 45 67 89 ab cd ef` | ASCII `123456789abcdef` + NUL | ASCII `fffff81234567ff` + NUL |
+
+第一行格式化后的完整序列号应为 `0123456709123456`，结果少了开头 `0`。两种编译均退出 0，但这个局部实验揭示的是缺陷，不能解释为整个应用或真实认证测试通过。建议后续源码修复并对完整 28 字节 ESN 及芯片失败返回进行回归验证；本轮仅修改分析文档，不改源码。
+
+
+`%02x` 的宽度仅规定最少两位；signed-char 下高位字节可扩展并使 17 字节输出缓冲区截断。类似写法也已存在于 `main.c` 的 HTTP gatewaySN 路径，并非本次全部新增。
+
+<details>
+<summary>展开局部探针代码和运行命令</summary>
+
+将下列内容保存为 `/tmp/iec_app_esn_probe.c`。其中转换函数与本次核验源码一致，芯片接口替换为固定返回字节的桩。
+
+```c
+#include <stdio.h>
+#include <string.h>
+#define LOG_E(...) ((void)0)
+static unsigned char stub_sn[8];
+int s1161y_GetChipSerialNumber(char *p,int *n) { memcpy(p,stub_sn,8); *n=8; return 0x9000; }
+static void chipSerialNumber2Esn(char *HuaweiEsn)
+{
+	int i = 0;
+        char tmp[8];
+        int tmplen = 0;
+        int s1s2 = s1161y_GetChipSerialNumber(tmp, &tmplen);
+        if (s1s2 != 0x9000) {
+          LOG_E("failed to get chipSerialNumber for ESN!");
+          return;
+        }
+        char chipSnStr[17];
+        snprintf(chipSnStr, sizeof(chipSnStr),
+            "%02x%02x%02x%02x%02x%02x%02x%02x",
+            tmp[0], tmp[1], tmp[2], tmp[3],
+            tmp[4], tmp[5], tmp[6], tmp[7]);
+
+        memset(HuaweiEsn, 0, 28);
+	for (i=0; i<16; i++) {
+		*(HuaweiEsn+15-i) = *(chipSnStr+16-i);
+	}
+}
+
+int main(void) {
+unsigned char cases[2][8]={{0x01,0x23,0x45,0x67,0x09,0x12,0x34,0x56},{0x81,0x23,0x45,0x67,0x89,0xab,0xcd,0xef}};
+for (int t=0;t<2;t++) { char esn[28]; memcpy(stub_sn,cases[t],8); chipSerialNumber2Esn(esn); printf("case=%d first16hex=",t); for(int j=0;j<16;j++) printf("%02x",(unsigned char)esn[j]); printf(" printable=[%s]\n",esn); }
+}
+```
+
+编译运行命令：
+
+```sh
+cc -Wall -Wextra -fsigned-char /tmp/iec_app_esn_probe.c -o /tmp/iec_app_esn_signed
+/tmp/iec_app_esn_signed
+cc -Wall -Wextra -funsigned-char /tmp/iec_app_esn_probe.c -o /tmp/iec_app_esn_unsigned
+/tmp/iec_app_esn_unsigned
+```
+
+</details>
 
 <a id="analysis-9"></a>
 
@@ -403,11 +499,11 @@ df -h /root
 | --- | --- | --- |
 | `failed to init p_data_mng` 紧随版本日志 | 实际是通用配置加载失败时的日志文字；`main.c:539-543` | 核查 `iec_app_general.json` 是否存在且 JSON 可解析；不要按日志文字误判为点表故障。 |
 | `failed to init data_mng` | 点表装载/管理器初始化失败；`main.c:558-562`、`src/data_process/data_mng.c:8-36` | 核查点表 JSON、数据结构与读取权限；idtype 加载失败只有警告，不能单凭该警告解释退出。 |
-| `failed to start mng tool service` | 安全芯片初始化或管理通道线程创建失败；`main.c:85-121,564-568`、`src/secLayer/secLayer.c:1980-2010` | 先查 `failed to init s1161y`、SPI 设备及线程创建错误。串口线程稍后才打开 `/dev/ttyS8`，因此该日志本身不能证明串口设备打开失败。 |
+| `failed to start mng tool service` | 安全芯片初始化或管理通道线程创建失败；`main.c:85-121,564-568`、`src/secLayer/secLayer.c:2048-2078` | 先查 `failed to init s1161y`、SPI 设备及线程创建错误。串口线程稍后才打开 `/dev/ttyS8`，因此该日志本身不能证明串口设备打开失败。 |
 | `open db failed!` / `create tab failed!` / `failed to init data store` | `/root/iec_app.db` 打开或建表失败；`src/data_process/data_store.c:10-42`、`main.c:569-573` | 核查 `/root` 可写性、空间、文件权限和 SQLite 报错；先保留数据库副本。 |
 | `invalid remote proto` | `remote_proto` 不在 `main` 支持列表；`main.c:595-668` | 核对 JSON 实际值与拼写。 |
-| 进程仍在，反复 `http login failed and retry...` | `mqtt2` / `mqtt_jibei` 在远端 MQTT 初始化前循环 HTTP 登录；辽宁对应 `liaoning http auth failed and retry...`；`main.c:611-660`、`src/http/http_login.c:256-302` | 核查 `http_url`、DNS/网络、HTTP 返回体的 `code` 与分配的服务地址；此时尚不能按 MQTT READY 问题处理。 |
-| `IEC101/IEC104 Process Reset by Remote! Exit!` | 复位命令的定时路径最终 `exit(0)`；`src/iecLayer/iec101.c:691-700`、`iec104.c:689-700` | 核对主站是否发送 `C_RP_NA_1` 且 `QRP=1`，并联系主站操作时间；不能仅凭退出码 0 判为正常无故障。 |
+| 进程仍在，反复 `http login failed and retry...` | `mqtt2` / `mqtt_jibei` 在远端 MQTT 初始化前循环 HTTP 登录；辽宁对应 `liaoning http auth failed and retry...`；`main.c:611-660`、`src/http/http_login.c:256-302` | 核查 `http_url`、DNS/网络、HTTP 返回体的 `code`、`gatewayId` 和通用配置的服务地址；此时尚不能按 MQTT READY 问题处理。 |
+| `IEC101/IEC104 Process Reset by Remote! Exit!` | 复位命令的定时路径最终 `exit(0)`；`src/iecLayer/iec101.c:691-700`、`src/iecLayer/iec104.c:689-700` | 核对主站是否发送 `C_RP_NA_1` 且 `QRP=1`，并联系主站操作时间；不能仅凭退出码 0 判为正常无故障。 |
 
 `/opt/conf.ini` 的 `dev:id` 非空时会覆盖通用 JSON 中 `terminal_id`，因此排查身份不一致时应同时看两份配置（`main.c:545-556`，`src/config/ini_process.c:7-45`）。可用 `python3 -m json.tool 文件名` 或 `jq empty 文件名` 做**语法**检查；语法通过不表示必需字段、点表语义及平台身份都正确。检查配置时不要把密码和 secret 直接粘贴到工单。
 
@@ -429,7 +525,7 @@ df -h /root
 
 先从 `remote_proto`、`tcp_mode`、`secure_mode` 和端口确定当前走哪一条链路。IEC 101/104 的 TCP 客户端会记录 `start connect server`、`socket connect ... failed/success`，服务端接入会记录 `connected from ...`；断开会有 `recv error`/`select error`（`src/linkLayer/linkLayer.c:478-617`）。检查设备和主站两侧的实际地址/端口、监听/连接状态及防火墙。`ss -ntp` 可查看 TCP 状态；连接成功仅说明链路层已通。
 
-下一步看安全层。如果配置安全模式，TCP 建立后仍需主站认证消息，安全层才通知上层连接；看认证/芯片相关错误，不要把“TCP ESTABLISHED”当作“IEC 已在线”（`src/secLayer/secLayer.c:1097-1134,1805-1836`）。ARM/AArch64 上即便是透传配置，启动安全层仍调用 `s1161y_init`；芯片/SPI 故障可能影响启动或安全流程，需结合返回值与设备节点核查（`src/secLayer/secLayer.c:1980-2010`，`src/secLayer/s1161y.c:99-124`）。
+下一步看安全层。如果配置安全模式，TCP 建立后仍需主站认证消息，安全层才通知上层连接；看认证/芯片相关错误，不要把“TCP ESTABLISHED”当作“IEC 已在线”（`src/secLayer/secLayer.c:1138-1175,1873-1904`）。ARM/AArch64 上即便是透传配置，启动安全层仍调用 `s1161y_init`；芯片/SPI 故障可能影响启动或安全流程，需结合返回值与设备节点核查（`src/secLayer/secLayer.c:2048-2078`，`src/secLayer/s1161y.c:99-124`）。
 
 IEC 104 上层再看是否收到主站 STARTDT、是否进入 STARTED、是否总召/定时发送、是否卡在 T1/T2/T3 或发送窗口。可检索 `start cmd by master`、`start iec104 process after connected`、`start reports the full data once...`、`IEC104 Connection T1 timeout!` 等标志（`src/iecLayer/iec104.c:98-113,616-686`，`src/ioLayer/ioLayer.c:3899-3953`）。IEC 101 应另核查串口/链路地址、单字节及定长/变长帧校验、一级/二级数据请求，关注 `invalid linkAddr`、`invalid pubaddr`（`src/iecLayer/iec101.c:367,413-703`）。对于“链路在线但个别点不出”，再核对 COA、TI、IOA、点表品质、变化阈值和周期，不要只看 TCP。
 
@@ -437,9 +533,11 @@ IEC 104 上层再看是否收到主站 STARTDT、是否进入 STARTED、是否�
 
 ### 10.5 MQTT 登录、连接、订阅、注册与发布
 
-按状态依次定位：**HTTP 登录/认证（MQTT2/冀北/辽宁）→ TCP/安全层 → MQTT CONNECT/CONNACK → SUBSCRIBE → 辽宁额外 EVENT_LINKUP → 添加/更新设备响应 → READY → PUBLISH**。日志中的 `start mqtt connect...`、`Connect to mqtt rc = ...`、`Subscribed ... ret = ...`、`mqtt link ready!` 分别是不同阶段，前一阶段成功不等于数据已被平台接收（`src/mqttLayer/mqttLayer.c:1871-1981,2145-2671`）。MQTT 接收处理依赖匹配的响应主题；订阅成功后仍应确认平台确有添加/更新设备响应（`src/mqttLayer/mqttLayer.c:205-519`）。
+按状态依次定位：**HTTP 登录/认证（MQTT2/冀北/辽宁）→ TCP/安全层 → MQTT CONNECT/CONNACK → SUBSCRIBE → 辽宁额外 EVENT_LINKUP → 添加/更新设备响应 → READY → PUBLISH**。日志中的 `start mqtt connect...`、`Connect to mqtt rc = ...`、`Subscribed ... ret = ...`、`mqtt link ready!` 分别是不同阶段，前一阶段成功不等于数据已被平台接收（`src/mqttLayer/mqttLayer.c:1872-1983,2147-2677`）。MQTT 接收处理依赖匹配的响应主题；订阅成功后仍应确认平台确有添加/更新设备响应（`src/mqttLayer/mqttLayer.c:205-520`）。
 
-若 CONNECT 反复失败，MQTT2/冀北核对 HTTP 返回的远端地址、端口和 client ID；辽宁只从 HTTP 取得 edgeId，连接参数仍核对通用配置。再查用户名/口令、终端 ID、网络连接和安全模式；源码多次 CONNACK 失败会尝试重启 `Linux_tunnel.service`，这也是反复掉线时要关联的时间点（`src/http/http_login.c:103-112,256-302`，`src/mqttLayer/mqttLayer.c:1871-1923`）。若已 READY 而无数据，查 `mqtt publish ... failed`、订阅/注册回应、发布主题以及点表的变化/周期条件；地区分支的主题和 JSON 不同，按第 6 节对应配置值追踪。`TEST_MQTT_JSON` 模式能生成并打印测试 JSON，但不能作为真实采集和平台注册成功的证据（`src/mqttLayer/mqttLayer.h:10-14`，`src/mqttLayer/mqttLayer.c:1811-1827`）。
+若 CONNECT 反复失败，MQTT2/冀北核对 HTTP 返回的 `gatewayId` 所形成的 client ID；远端地址、端口仍核对通用配置，HTTP 返回地址的解析被 `#if 0` 禁用，`main` 也只复制 client ID。辽宁只从 HTTP 取得 edgeId，连接参数同样核对通用配置。再查用户名/口令、终端 ID、网络连接和安全模式；源码多次 CONNACK 失败会尝试重启 `Linux_tunnel.service`，这也是反复掉线时要关联的时间点（`src/http/http_login.c:44-102,256-302`，`main.c:620-660,401-404`，`src/mqttLayer/mqttLayer.c:1872-1924`）。若已 READY 而无数据，查 `mqtt publish ... failed`、订阅/注册回应、发布主题以及点表的变化/周期条件；地区分支的主题和 JSON 不同，按第 6 节对应配置值追踪。`TEST_MQTT_JSON` 模式能生成并打印测试 JSON，但不能作为真实采集和平台注册成功的证据（`src/mqttLayer/mqttLayer.h:10-14`，`src/mqttLayer/mqttLayer.c:1812-1828`）。
+
+冀北分支还应逐项核对：HTTP 返回的 client ID 是否与 CONNECT、`topo/add`、`topo/update`、两个响应订阅/匹配和 `datas` 中的 ID 一致；在线更新的 `deviceId` 是否等于添加响应保存的 `mqtt2_device_id[0]`；`status` 是否为小写 `online`。若安全认证失败，核查两字节应用长度、芯片读取日志与实际 ESN 字节，第 8 节记录的新函数偏移问题仍未修复，不能直接把失败归因于平台（第 6 节列出源码位置）。
 
 ### 10.6 单个点值异常或上送频率不符
 
@@ -478,7 +576,7 @@ coredumpctl info iec_app
 
 看到 `Segmentation fault` 或 core 文件后，应保存**与故障设备二进制完全对应**的构建版本和符号文件，再用回溯定位线程与调用栈；本篇静态阅读无法给出具体崩溃行。看到 OOM 记录时同时采集故障前后内存、进程 RSS 和 SQLite/冻结文件所在文件系统空间，不能把所有自动重启都归因于程序崩溃。若日志中只有 `start iec_app version` 周期性出现，还要确认是进程自身退出，还是外部进程管理器定时拉起。
 
-**进程仍在但长时间没有业务进展**时，比较两次采样，而不是仅看一次 PID。`main` 本身始终休眠；CAN/Modbus 线程等待 nanomsg，IEC 线程读 System V 消息队列，MQTT 线程按状态循环，数据库线程按 uptime 采样，因此等待状态不一定是死锁（`main.c:670-678`，`src/can_server/can_server.c:42-90`，`src/modbus_server/modbus_server.c:55-104`，`src/iecLayer/iecLayer.c:27-38`，`src/mqttLayer/mqttLayer.c:1806-1828,2670-2709`，`src/data_process/data_store.c:82-94`）。现场可按实际 PID 查询：
+**进程仍在但长时间没有业务进展**时，比较两次采样，而不是仅看一次 PID。`main` 本身始终休眠；CAN/Modbus 线程等待 nanomsg，IEC 线程读 System V 消息队列，MQTT 线程按状态循环，数据库线程按 uptime 采样，因此等待状态不一定是死锁（`main.c:670-678`，`src/can_server/can_server.c:42-90`，`src/modbus_server/modbus_server.c:55-104`，`src/iecLayer/iecLayer.c:27-38`，`src/mqttLayer/mqttLayer.c:1807-1829,2676-2715`，`src/data_process/data_store.c:82-94`）。现场可按实际 PID 查询：
 
 ```sh
 ps -o pid,ppid,stat,etime,%cpu,%mem,nlwp,rss,cmd -p 1234

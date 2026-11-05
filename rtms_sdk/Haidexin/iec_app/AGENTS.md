@@ -3,7 +3,7 @@
 ## 项目位置与用途
 
 - Git 仓库根目录：`rtms_sdk`；本项目源码目录：`rtms_sdk/apps/iec_app`，由 `apps/CMakeLists.txt` 纳入 SDK 构建。
-- 2026-10-29 核验源码：`/home/tronlong/lyp/code/rtms_sdk`，分支 `rk3568_ubuntu_20241218`，提交 `3be7891e`，应用版本 `2.30`。本目录为分析文档目录；切换源码分支或更新后应重新核对。
+- 2026-11-05 核验源码：`/home/tronlong/lyp/code/rtms_sdk`，分支 `rk3568_ubuntu_20241218`，提交 `5c4d2e01`，应用版本 `2.31`。本目录为分析文档目录；切换源码分支或更新后应重新核对。
 - 这是面向 RK3568 Ubuntu 设备的 C 语言应用。它订阅本机 CAN、Modbus 和 GPS 数据，依据点表处理数据，并通过 IEC 101、IEC 104 或不同地区的 MQTT 协议与上级平台通信；还保存部分历史数据。
 - 本文档依据当前分支的源码整理。运行依赖目标设备上的配置文件、其他本机数据发布进程、安全芯片及网络环境，具体取决于所选协议。
 
@@ -49,6 +49,7 @@
 - 存储任务使用 SQLite 文件 `/root/iec_app.db` 的 `history_table`，按约 10 秒的间隔记录数据；运行环境需允许创建和写入该文件。
 - `remote_proto` 决定 IEC 101、IEC 104、浙江 IEC 104，或 MQTT 及地区变体的启动分支。IEC 分支还使用 `secure_mode`、`tcp_mode`、`server_mode` 和链路/地址参数。修改协议选择时，同时检查 `main.c` 的分支和对应的协议层实现。
 - MQTT 分支包含普通、`mqtt2` 及宁夏、湖南、福建、河南、新疆、冀北、重庆、辽宁等变体。`mqtt2`、冀北和辽宁在非测试 JSON 模式下先执行 HTTP 登录或认证；冀北还读取安全芯片序列号。辽宁以 `/opt/conf.ini` 的原始 ID 认证，返回 `devId` 作为 topic 的 `edgeId`，并有边设备上线和四端设备拓扑流程。福建三类上报统一走 `/service/data`，事件逐条组包。细节见同目录源码分析第 6 节。
+- 冀北的拓扑请求、响应订阅/匹配和数据上报 topic 均使用 HTTP 返回的 `mqtt_client_id`；在线更新 `deviceId` 使用拓扑响应保存的 `mqtt2_device_id[0]`。安全层采用两字节应用长度，认证 ESN 改从芯片序列号生成；但新转换函数存在丢首字符并含 NUL 的偏移及 signed-char 格式化风险，不能据提交标题判定认证已修复。具体证据、局部复现和联调边界见同目录源码分析第 6、8、10.5 节。
 - 浙江 IEC 104 分支读取 `/usr/local/etc/iec_app_zj_paras.json`，并启动独立的历史快照任务。`data_mng.h` 还定义 `/usr/local/etc/iec_app_idtype.json`：读取失败只记录警告，但当前 `CMakeLists.txt` 未安装该文件；调整配置或部署时需核对设备镜像提供方式。
 - 浙江周期上送已改为 TI=209 冻结帧，COT 低字节 `0x01`；断线历史主动补传同为 `0x01`，TI=204 召测的数据响应才用 `0x52`。持久化位点位于 `/root/iec_app/HISTORY/TASK/.zj_upload_state`；无状态文件首次启动不补全部旧历史，每任务最多补最近 2000 条。无参数管理器时回退任务 1、300 秒；正常按任务策略调度。
 - `main.c` 还依据可执行文件名 `s1161y_test` 进入测试入口。它会初始化硬件，适合在目标设备上运行。
