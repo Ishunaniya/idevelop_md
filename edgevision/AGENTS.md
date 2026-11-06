@@ -1,5 +1,8 @@
 # EdgeVision 开发与协作指南
 
+> **2026-11-06补充**：核查人员分支 `origin/feature/person_detection / 6139472` 时，先读[总体报告5.5.5](docs/edgevision分析报告.md#sub-5-5-5)、[构建实测](docs/edgevision分析报告.md#sub-8-3)及[分支核验11.8](docs/edgevision分析报告.md#sub-11-8)。实际源码仍检出 `refactor / 40d812e`，两分支共同祖先为eac3db4；此分支未包含6367d2c的冰雪三帧／错误清空／示例和CI链接修复。6139472无OpenCV CTest5/5，OpenCV5/6（载荷fixture面积与默认下限冲突），9示例编译成功，真实模型／设备未验收。以下e3e86d9正文仅为旧架构历史上下文，操作前以目标提交公共头和新报告核对。
+
+
 > **源码基线（2026-10-28）**：`feature/split-core-plugin-libs` / `e3e86d9`。操作命令与接口按该版本理解；历史测试结果按原提交和日期解释。
 
 这份指南用于接手项目、定位改动和执行验证。先看下面的状态与阅读入口，再按任务查阅细节。
