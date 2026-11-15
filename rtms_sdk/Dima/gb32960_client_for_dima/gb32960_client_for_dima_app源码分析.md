@@ -137,7 +137,7 @@ flowchart TD
 
 `main.c:31-90` 先设置日志标签与版本，`can_mng_init()` 用 `calloc` 建立共享对象，尝试从 `/opt/conf.ini` 读取 `dev:id`、`dev:secret`；此读取失败只打印错误。随后分配 `data_process_mng`，从 `/proc/self/exe` 获取程序目录，设置初始场景 `power_on`。`load_libscene()` 调用被注释，故当前不会动态加载共享库（`src/can_mng/can_mng.c:86-106`）。
 
-之后读取 `/opt/parameter_conf.ini` 中 `server:domain`、`server:port`，但 `main()` 未检查返回值；再读取 `/opt/machine_vin`，有内容即复制 17 字节到共享 VIN。ICCID 先读 `/opt/sim_info` 的 `dev:ICCID`，再尝试模组接口，最后回退到字面值 `123456789`。加载固定路径 `/opt/Pointsheet_info1_gb32960.json` 后，`main()` 也未检查 `rc`。点表文件在本仓库未找到，所以字段映射只能分析解析算法与硬编码信号，不能列出部署点表的完整信号清单。`snprintf()` 为固定路径传了一个额外参数，格式串不使用该参数（`main.c:69-72`）。
+之后读取 `/opt/parameter_conf.ini` 中 `server:domain`、`server:port`，但 `main()` 未检查返回值；再读取 `/opt/machine_vin`，有内容即复制 17 字节到共享 VIN。ICCID 先读 `/opt/sim_info` 的 `dev:ICCID`，再尝试模组接口，最后回退到字面值 `123456789`。加载固定路径 `/opt/Pointsheet_info1_gb32960.json` 后，`main()` 也未检查 `rc`。源码仓库不含该部署路径下的文件。共享目录既有 `pointsheet_tools/Pointsheet_info1.json`，也有 GB32960 独立源码包中的同名部署点表；两者规则和用途不同，详见 3.1 节。`snprintf()` 为固定路径传了一个额外参数，格式串不使用该参数（`main.c:69-72`）。
 
 CPActive 注册失败会使主线程返回错误；成功后依次创建保活、CAN、本机消息线程，等待 10 秒，再创建实时上报、历史补传、离线保存线程。`pthread_create()` 的返回值均未检查；最后只对最后一次写入的 `tid` 执行 `pthread_join()`，并非逐个线程管理。保活间隔 10 秒、登记超时 20 秒（`main.c:12-28,74-90`）。
 
@@ -153,7 +153,13 @@ CPActive 注册失败会使主线程返回错误；成功后依次创建保活�
 
 ### 3.1 通用点表规则
 
-`load_pointsheet_json()` 从 JSON 读取 `mver/sver/pver/mtyp/sce/dev/app`，将设备槽位的报文规则及信号规则加入哈希表，并建立信号名、类型与采样间隔信息（`src/data_process/data_process.c:730-824`）。`parse_common_msg()` 以 `can_port` 和 CAN ID 查找规则；取位逻辑支持按 `byte_order` 分支处理、补码有符号数、比例 `param_scale`、偏移 `param_offset` 与上下限裁剪（同文件 `435-659`）。点表的 `ofs/len` 指针解释必须与传入的整个 `can_frame_t` 布局一致：当前 `can_server.c` 传的是 `&frame`，`set_common_data_item()` 直接把它当字节数组，而非自动跳到 `frame.data`。缺少实际部署点表时，不能断言每个规则偏移正确。`gb32960_get_work_data()` 再按扩展帧标志和 CAN ID、信号名取缓存值，用于部分组包字段（同文件 `1408-1496`）。
+`load_pointsheet_json()` 从 JSON 读取 `mver/sver/pver/mtyp/sce/dev/app`，将设备槽位的报文规则及信号规则加入哈希表，并建立信号名、类型与采样间隔信息（`src/data_process/data_process.c:730-824`）。共享目录候选文件 `Chongqing_Dima/pointsheet_tools/Pointsheet_info1.json` 的元数据为 `mver=TM`、`sver=1`、`pver=1`、`mtyp=1`，包含 25 个 CAN 报文规则和 87 个信号点（`Nu0001` 至 `Nu0088`，缺 `Nu0071`）；信号均为 Number 类型，四个场景 `idle/work/drive/power_on` 下采样间隔均为 2000 ms，缩放系数范围为 0.001 至 40。规则集中在 `slot=0`，JSON 还带一个没有字段的空 `dev` 项，当前加载器会因其没有 `msg` 而不添加规则。逐项将 87 个 JSON 点与 `Chongqing_Dima/我的点表/CAN协议字段对照表-20240401.xlsx` 的 CAN ID、位偏移、长度、类型、符号、缩放、字节序、偏移、CBOR 索引、场景和周期比对，结果全部一致。字段表显示这些点覆盖传动、发动机、燃油、制动气压、里程、轴荷、驾驶员/行驶记录仪和巡航控制等常规动力及底盘信号；例如 CAN ID `0x0CF00203` 包含传动接合、TCU 输出转速、离合器滑差和输入转速，`0x18FEF100` 包含驻车制动、车速、离合器/制动开关和巡航/PTO 状态。此候选点表未列出 BMS、电芯或 SOC 信号；本程序的 Dima 电池与告警字段由 `dima_data_process.c` 的硬编码解析处理，不能把该通用点表当作 Dima 电池映射表。
+
+该共享文件由同目录 `main.py` 从 `Pointsheet.xlsx` 生成，时间为 2024-04-01；它与代码要求的设备文件名相近，但文件名和实际内容是否与部署副本完全一致尚未核实。共享目录另有 `Chongqing_Dima/我的点表/Pointsheet_info.json`，元数据和附加 `app` 项不同，不能与 `Pointsheet_info1.json` 混作同一版本。
+
+共享目录 `Chongqing_Dima/GB32960/gb32960_client_new_0703.tar.gz` 中还包含精确文件名 `Pointsheet_info1_gb32960.json`：该表有 19 个 CAN ID、60 个唯一点，其中 41 个名称以 BMS 开头；压缩包同时包含 `_437.json` 变体，有 61 条点记录、60 个唯一名称，`MCU4_IGBTOvetTemp_Err` 出现两次、分别来自两个 CAN ID。该压缩包内的独立 `main.c` 通过 `/opt/gb_437_machine.flag` 选择 `_437` 表（标志存在且文件存在时使用；否则回退基础表），点表加载失败会退出。这个选择逻辑不在本节分析的 SDK `main.c` 中，不能据此认定 SDK 固件也使用同一分支。压缩包里的点表将 `scems` 存为冒号分隔字符串，而同包及当前 SDK 的解析器仅在 `scems` 是 JSON 数组时填充采样间隔；因此该格式下间隔字段不会被这些解析器读入。该包的独立源码还启动 `pthread_save_log`，与当前 SDK 主流程的日志路径不同。
+
+`parse_common_msg()` 以 `can_port` 和 CAN ID 查找规则；取位逻辑支持按 `byte_order` 分支处理、补码有符号数、比例 `param_scale`、偏移 `param_offset` 与上下限裁剪（同文件 `435-659`）。点表的 `ofs/len` 指针解释必须与传入的整个 `can_frame_t` 布局一致：当前 `can_server.c` 传的是 `&frame`，`set_common_data_item()` 直接把它当字节数组，而非自动跳到 `frame.data`。因此即使点表能加载，仍需核对信号偏移与 `can_frame_t` 布局、CAN 通道 `slot` 及设备实际报文。`gb32960_get_work_data()` 再按扩展帧标志和 CAN ID、信号名取缓存值，用于部分组包字段（同文件 `1408-1496`）。
 
 另有 JSON/GZIP/CBOR 工作数据与 CBOR schema 生成函数，但 `main.c` 的主 TCP 上报线程没有调用它们；`src/list/` 为点表规则提供通用链表容器。场景库 `judge_scene` 与 `load_libscene()` 实现存在，当前主流程未加载；不能把场景库逻辑画进实际运行路径。
 
@@ -288,7 +294,7 @@ flowchart TD
 | `/opt/conf.ini` | 读取 `dev:id`、`dev:secret`；设备 ID 加入 `0x80` 数据段。读取失败不终止 `can_mng_init()`。 |
 | `/opt/sim_info` | 读取 `dev:ICCID`；失败时尝试 Quectel SIM API，再失败使用占位值。 |
 | `/opt/machine_vin` | 启动时读 VIN，Dima CAN 完成三段 VIN 接收时可改写。 |
-| `/opt/Pointsheet_info1_gb32960.json` | 通用点表；仓库当前未含该部署文件，需从设备或配置包获取才能验证完整映射。 |
+| `/opt/Pointsheet_info1_gb32960.json` | SDK 入口固定加载此路径，但不检查加载失败。共享目录有两种不同候选：`pointsheet_tools/Pointsheet_info1.json`（25 个报文、87 个常规动力/底盘点）和 `GB32960/gb32960_client_new_0703.tar.gz` 内的精确同名点表（19 个报文、60 个点）；后者属于独立源码版本线。必须读取目标设备实际文件才能判定使用哪套规则。 |
 | `/opt/conf_loginout.ini` | `loginout:stat`、`session:id` 本地登录状态和流水号，首次缺失或空文件可生成默认值。 |
 | `/opt/gps_data.txt` | 定位上次有效坐标的本地回退文件。 |
 | `/media/sdcard/gb32960_history` | 离线文件目录，文件名含 VIN 与时间；补传后代码删除文件。 |
@@ -296,7 +302,7 @@ flowchart TD
 | `127.0.0.1:16005`、`127.0.0.1:38000` | 分别为 GPS SUB、MCU REQ 服务。 |
 | `/tmp/log_print.flag` | 实时发送成功后，如文件存在则打印完整报文十六进制。 |
 
-`/opt/conf_ext2.ini`、`/tmp/offline.flag`、`/media/sdcard/gb32960.log`、`/media/sdcard/gb32960_recorder` 在本目录有读取辅助函数、函数定义或常量，但没有证据表明它们都由当前 `main()` 的主上报链路持续使用。`NEW_ENERGY_IP/PORT` 也是保留的测试地址常量，实际 TCP 地址来自平台 INI。上述路径不应与主链路配置混为一谈。
+当前 SDK 源码定义 `/media/sdcard/gb32960.log` 的 `save_log()`，但它只在 `creat_offline_flag()` 中调用；全源码没有该函数的调用点，`main()` 也未启动日志线程，因此源码静态路径不能证明会生成这份运行日志。共享目录的 GB32960 独立源码包则在 `main()` 启动 `pthread_save_log`，会在 `log_time` 更新后追加日志；但固件目录 v1.0/v1.1 的二进制符号表有 `save_log`、`creat_offline_flag`，没有 `pthread_save_log` 或 `gb32960_check_warn_level`，不能把独立源码包的日志线程行为套用到这些二进制。程序另有 `printf` 和 `LOG_I/LOG_E` 输出，是否被设备系统持久化由平台日志服务决定。共享目录没有可确认来自目标设备的运行日志，故实际部署是否生成该文件仍未验实。`/tmp/offline.flag`、`/media/sdcard/gb32960_recorder` 也没有证据表明由当前 SDK 主流程持续使用；离线历史报文目录另见上表。`NEW_ENERGY_IP/PORT` 是保留测试地址常量，实际 TCP 地址来自平台 INI。
 
 <a id="analysis-8"></a>
 
@@ -309,6 +315,8 @@ flowchart TD
 | `splitTotal==2` 首帧存在分配长度与实际复制长度不一致。 | `new_energy_frame_pack.c:1606-1645`。 | 对应车型是否触发及实际运行影响；可用隔离测试或 ASan 复现，避免在生产设备试验。 |
 | 补传文件删除不等待平台业务确认，也不以发送返回值控制。 | `gb32960.c:1015-1029,1098-1115`。 | 服务端是否已收到、接收多少帧，以及断网中断时的丢数范围。 |
 | 当前无法证明完整标准符合性或线上长期稳定性。 | 部署点表和平台配置未在仓库中；代码未做完整 ACK 校验。 | 按目标标准版本、设备服务和平台协议做互通、断网及压力验证。 |
+
+共享目录的部署产物核查补充：`GB32960/固件版本/v1.0` 与 `v1.1` 有 ARM `gb32960_client`、OTA `.img` 和平台 INI，但目录中没有明文点表；二进制符号显示它们不含独立源码包里的日志线程和告警线程，且不能仅凭 OTA 文件名把二进制绑定到当前源码。另有 2026-11-12 的提测说明记载平台地址更新为 `car.sanyaairport.com:76000`，但共享目录没有设备运行态信息；该说明不能证明某台设备已经安装或当前正在使用该配置。当前环境没有目标设备文件系统、进程状态、实际 `/opt` 点表或运行日志，因此源码与共享包的静态核查已完成，部署现场行为仍需目标设备证据。
 
 本文只记录当前提交的可见行为及明确的静态边界。若切换 Git 分支、替换部署点表或修复上述代码，流程图和结论应同步更新。
 

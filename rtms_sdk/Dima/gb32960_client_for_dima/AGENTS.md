@@ -5,6 +5,7 @@
 - Git 仓库根目录：`/home/tronlong/lyp/code/rtms_sdk`；本项目源码：`apps/gb32960_client_for_dima/`；本文档目标目录：`/home/tronlong/lyp/perCode/idevelop_md/rtms_sdk/Dima/gb32960_client_for_dima/`。本项目是 `rtms_sdk` 仓库中的一个应用目录，不是独立 Git 仓库。
 - 整理本文档时，仓库分支为 `develop/rtms_sdk_v1.3_20240408`，提交短哈希为 `bc60961e`。该分支名和提交号属于整个 SDK 仓库；切换分支、更新代码或调整构建选项后，应重新核对本文所述行为。
 - 本目录构建 `gb32960_client`（CMake 项目版本 1.1）及共享库 `libscene.so`。程序接收本机 CAN、GPS、MCU 信息，按代码中的 GB 32960 相关帧结构组织车辆登录、实时数据、补发数据和登出，通过 TCP 连接配置的平台；离线时将待补发报文写入 SD 卡目录。
+- 源码仓库不含设备上的 `/opt/Pointsheet_info1_gb32960.json`。Windows/VMware 共享目录有两套不同候选：`Chongqing_Dima/pointsheet_tools/Pointsheet_info1.json` 是 25 报文、87 点的常规动力/底盘表，逐点映射已与字段对照表核对；`Chongqing_Dima/GB32960/gb32960_client_new_0703.tar.gz` 内含目标同名 JSON（60 点）和 `_437` 变体（61 条、60 个唯一名称）。后一压缩包的独立源码会按 `/opt/gb_437_machine.flag` 选择点表并启动日志线程；它与当前 SDK 源码及固件目录中的二进制不可直接视为同一版本。若 `/mnt/hgfs` 为空，先查询 VMware 共享名并确认挂载状态；当前环境没有目标设备文件系统，部署副本仍须现场核对。
 - 目录名包含 `for_dima`，但 CMake 同时提供 `GB32960_DEVICE_DIMA` 与 `GB32960_DEVICE_YUANJIN` 选项。Dima 分支有具体车辆 CAN 解析；远锦分支的 `parse_data_msg()` 当前仅有 TODO。构建时必须至少选择一个设备选项；两者同时为 ON 时 CMake 优先定义 Dima 宏。实际车辆信号和协议适用性须结合选项及目标设备核对。
 - `apps/CMakeLists.txt` 中的 `WITH_GB32960_CLIENT_FOR_DIMA` 默认 OFF；只有打开后本目录才参与 SDK 顶层构建。本程序依赖设备上的 CAN/GPS/MCU 本机服务、网络和 `/opt`、`/media/sdcard` 配置及存储路径。
 
@@ -18,12 +19,12 @@
 | CAN、CAN ID、BMS | CAN 是车辆控制器局域网；CAN ID 标识总线报文，代码从三个本机 CAN 通道订阅并解析。BMS 是电池管理系统，提供电芯电压、温度、荷电状态和告警等数据。不同车型的 ID 与信号缩放须按对应代码和点表核对。 |
 | VIN、ICCID | VIN 是 17 位车辆识别代号，用于报文标识；启动时从 `/opt/machine_vin` 读取，Dima CAN 解析还可能更新该文件。ICCID 是 SIM 卡识别号；程序先读本地配置，再尝试模组接口，仍为空时使用源码中的占位字符串 `123456789`，不能将占位值当作有效 SIM 信息。 |
 | GPS、MCU、ACC | GPS 提供定位；MCU 是微控制器，本进程定时向其服务请求状态。ACC 指车辆点火/附件电源状态；上报状态机在 ACC 开启，或充电且 CAN 活跃时尝试连接和登录。 |
-| SOC、DCDC、绝缘电阻 | SOC 是电池荷电状态；DCDC 是车载直流电压转换器；绝缘电阻是高压系统状态量。这些值由 CAN 数据及点表规则转换，报文中的无效值与缩放需要结合代码检查。 |
+| SOC、DCDC、绝缘电阻 | SOC 是电池荷电状态；DCDC 是车载直流电压转换器；绝缘电阻是高压系统状态量。Dima 专用解析从 CAN 报文写入这些字段；共享目录中的 `Pointsheet_info1.json` 是常规动力/底盘信号表，不含这些 BMS 字段。无效值、位偏移与缩放须按目标车型和实际部署点表核对。 |
 | nanomsg、PUB/SUB、REQ/REP | nanomsg 是设备内部进程通信库。程序通过 SUB 订阅 CAN 和 GPS，通过 REQ/REP 向 MCU 请求状态；`127.0.0.1` 地址仅是设备本机接口，不是远端上报平台。 |
 | TCP、域名、ACK | 远端上报使用 TCP socket，地址从 `/opt/parameter_conf.ini` 读取。ACK 指平台应答；源码部分流程只检查收到字节或本地 `send()` 结果，不能由此直接判定平台已按协议接受全部报文。 |
 | 实时上报、历史补传、BCC | 实时帧按周期发送；离线时保存为文件，恢复连接后将命令字改成补发类型并重新计算 BCC。BCC 是对指定报文字节做异或的校验值。历史文件删除时机与平台确认存在差距，见下文。 |
 | AES128、加密标志 | AES128 是对称加密算法。源码保留 AES128 密钥常量与打包函数，但当前登录、登出和实时上报调用的是普通组帧函数，其帧头加密标志为 `0x01`（不加密）；不能仅凭 AES 函数存在就认为线上报文已加密。 |
-| 点表、JSON、cJSON、CBOR | 点表是 `/opt/Pointsheet_info1_gb32960.json` 的信号规则配置；cJSON 用于读取规则和本机 JSON 数据。`src/data_process/` 还实现 CBOR 数据和模型结构编码；CBOR 是紧凑二进制数据格式，不能把这些辅助编码函数等同于 GB 32960 主上报链路。 |
+| 点表、JSON、cJSON、CBOR | 点表是 `/opt/Pointsheet_info1_gb32960.json` 的信号规则配置；共享目录候选 `Chongqing_Dima/pointsheet_tools/Pointsheet_info1.json` 不是设备文件的已确认副本，且主要描述常规动力/底盘信号，不替代 Dima 专用 BMS、电芯和 SOC 解析。cJSON 用于读取规则和本机 JSON 数据；`src/data_process/` 还实现 CBOR 数据和模型结构编码，不能把这些辅助编码函数等同于 GB 32960 主上报链路。 |
 | INI、`iniparser`、`libscene.so` | INI 文件保存平台和登录流水号等配置，`iniparser` 负责读写。`libscene.so` 是本目录编译的场景共享库；当前 `can_mng_init()` 中加载场景库的调用被注释，需核对实际调用路径后再判断运行时是否使用。 |
 
 ## 主要文件与职责
@@ -57,12 +58,12 @@
 | `/opt/conf.ini` | `[dev]` 中读取 `id` 与 `secret`，并可读取本地 ICCID；读取设备 ID/密钥失败时 `can_mng_init()` 会打印错误，但不会因此直接终止。 |
 | `/opt/conf_ext2.ini` | `get_dev_config()` 可读取本机网关 `mgw:local_ip`、`mgw:local_port`，默认 `127.0.0.1:1883`；该函数不代表 GB 32960 主链路改用 MQTT。 |
 | `/opt/machine_vin`、`/opt/sim_info` | VIN 与 SIM 信息来源；Dima CAN 收到完整 VIN 时可回写 VIN 文件。 |
-| `/opt/Pointsheet_info1_gb32960.json` | 启动时加载的通用 CAN 信号点表；`main.c` 当前未因加载失败而退出，应检查目标设备文件和运行日志。 |
+| `/opt/Pointsheet_info1_gb32960.json` | 当前 SDK `main.c` 固定加载此路径，但不检查加载返回值。共享目录同时有 87 点通用表及 GB32960 独立源码包中的 60 点同名表；独立包还按 `/opt/gb_437_machine.flag` 选择 `_437` 变体。不要猜测设备使用哪一版，需读取现场文件和标志。 |
 | `/opt/conf_loginout.ini` | 保存 `loginout:stat`（LOGIN/LOGOUT）及 `session:id`；不存在或为空时可生成默认配置。此状态是本地状态，不能单凭它证明平台已确认全部业务数据。 |
 | `127.0.0.1:16002/16003/16004` | nanomsg SUB 接收三路 CAN 数据；本文件虽声明 26002/26003/26004 数组，但 `start_can_server()` 当前没有使用其发送 socket。 |
 | `127.0.0.1:16005`、`127.0.0.1:38000` | 分别是 GPS 订阅和 MCU 请求/应答服务地址。 |
 | `/media/sdcard/gb32960_history` | 离线历史报文目录。单文件约 5 MB 后轮换；启动保存线程时若总量超过 450 MiB，会调用旧文件删除函数。目录和存储介质须在目标设备上可用。 |
-| `/media/sdcard/gb32960.log`、`/tmp/offline.flag` | 离线相关日志与标志路径；其使用需结合实际触发分支和文件权限检查。 |
+| `/media/sdcard/gb32960.log`、`/tmp/offline.flag` | 当前 SDK 源码有 `save_log()`，但只由 `creat_offline_flag()` 调用，而当前源码没有该函数的调用点，也没有日志线程。共享的 GB32960 独立源码包则启动 `pthread_save_log`；固件目录 v1.0/v1.1 二进制未见该线程符号。因此日志行为必须按实际运行二进制核实；`printf`、`LOG_I/LOG_E` 是否持久化取决于设备日志服务。 |
 | `/opt/gps_data.txt` | 定位组包逻辑保存/读取本地 GPS 数据时使用。 |
 
 ### 特别注意的源码边界
@@ -73,6 +74,9 @@
 - 源码有 `NEW_ENERGY_IP`/`NEW_ENERGY_PORT` 测试常量，也链接 Mosquitto、OpenSSL、cn-cbor 等库；主上报连接实际从 INI 获取平台地址并走 TCP。`USE_AES128_ENCRYPTO` 当前定义为 0，AES128 打包函数没有被当前登录、登出、实时上报路径调用。不要用未调用的常量或已链接库推断当前主链路行为。
 - `can_mng_init()` 中 `load_libscene()` 调用已被注释；虽然仍构建并安装 `libscene.so`，当前主流程不会借助该库切换场景。`/tmp/offline.flag` 和 `/media/sdcard/gb32960_recorder` 等路径也出现在源码中，但不能仅凭声明认定运行时会持续写入。
 - `main.c` 中 `snprintf(path, PATH_MAX, "/opt/Pointsheet_info1_gb32960.json", can_mng->absolute_path)` 带有未使用的额外参数；实际加载路径仍是固定的 `/opt` 文件。
+- 共享目录的 `Pointsheet_info1.json` 是可核对的候选点表，不等于设备部署副本。确认实际映射时，逐点对比设备文件与字段对照表，并同时核对 CAN 通道、`can_frame_t` 布局及目标车型；不要将通用动力/底盘点表解释成 Dima 电池点表。
+- 共享目录里 `GB32960/gb32960_client_new_0703.tar.gz` 的点表和源码属于另一版本线；其 JSON 把 `scems` 写成字符串，而当前解析器只接收数组。只有确认设备运行的是该版本线后，才按其 `/opt/gb_437_machine.flag` 分支解释点表选择和日志线程。
+- 共享目录的 2026-11-12 提测说明写有平台地址变更，但共享目录没有对应目标设备的运行态检查结果。配置升级说明、固件包目录和实际已安装版本要分别核验，不能由文件名或提测文档推断设备已升级。
 
 ## 构建与维护
 
