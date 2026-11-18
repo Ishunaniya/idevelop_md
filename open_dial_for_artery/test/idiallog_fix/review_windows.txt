@@ -1,0 +1,12 @@
+make CROSS=x86_64-w64-mingw32- BUILD_FLAVOR=x64 \
+	TARGET=build/x64/dialLog_v1.11.11.exe all
+make CROSS=i686-w64-mingw32- BUILD_FLAVOR=x86 \
+	TARGET=build/x86/dialLog_v1.11.11.exe all
+make[1]: Entering directory '/home/tronlong/lyp/code/open_dial_for_artery/md/test/idiallog_fix'
+make[1]: Entering directory '/home/tronlong/lyp/code/open_dial_for_artery/md/test/idiallog_fix'
+x86_64-w64-mingw32-g++ build/x64/win32/ui.o build/x64/win32/modern_shell.o build/x64/win32/ui_pages.o build/x64/win32/overview_page.o build/x64/win32/chart_page.o build/x64/win32/load_controller.o build/x64/win32/app_settings.o build/x64/win32/win_file_io.o build/x64/win32/win_text.o build/x64/app/document_state.o build/x64/app/app_context.o build/x64/core/log_time.o build/x64/core/log_parser.o build/x64/core/log_analysis.o build/x64/core/log_filter.o build/x64/core/archive_reader.o build/x64/presentation/tablemodel.o build/x64/presentation/chartmodel.o build/x64/third_party/miniz.o build/x64/resource.o -o build/x64/dialLog_v1.11.11.exe -mwindows -municode -static -static-libgcc -static-libstdc++ -s -lcomctl32 -lgdi32 -lcomdlg32 -lshell32 -ldwmapi -luxtheme -ladvapi32 -luser32 -lkernel32
+i686-w64-mingw32-g++ build/x86/win32/ui.o build/x86/win32/modern_shell.o build/x86/win32/ui_pages.o build/x86/win32/overview_page.o build/x86/win32/chart_page.o build/x86/win32/load_controller.o build/x86/win32/app_settings.o build/x86/win32/win_file_io.o build/x86/win32/win_text.o build/x86/app/document_state.o build/x86/app/app_context.o build/x86/core/log_time.o build/x86/core/log_parser.o build/x86/core/log_analysis.o build/x86/core/log_filter.o build/x86/core/archive_reader.o build/x86/presentation/tablemodel.o build/x86/presentation/chartmodel.o build/x86/third_party/miniz.o build/x86/resource.o -o build/x86/dialLog_v1.11.11.exe -mwindows -municode -static -static-libgcc -static-libstdc++ -s -lcomctl32 -lgdi32 -lcomdlg32 -lshell32 -ldwmapi -luxtheme -ladvapi32 -luser32 -lkernel32
+==> 生成 build/x86/dialLog_v1.11.11.exe (静态链接,无运行时依赖)
+make[1]: Leaving directory '/home/tronlong/lyp/code/open_dial_for_artery/md/test/idiallog_fix'
+==> 生成 build/x64/dialLog_v1.11.11.exe (静态链接,无运行时依赖)
+make[1]: Leaving directory '/home/tronlong/lyp/code/open_dial_for_artery/md/test/idiallog_fix'
