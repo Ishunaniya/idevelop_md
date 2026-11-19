@@ -1,15 +1,14 @@
 # EdgeVision 仓库深度分析报告
 
-> **当前统一基线（2026-11-17）**：源码仓库 `/home/tronlong/lyp/code/edgevision`，检出 `refactor / 7d472900f790e1bf7abe0ada2ce82108b533b3c8`；检查时工作区干净。本轮从固定 Git 对象导出快照核验，不切换或修改源码。
-> 相对前轮冰雪 `5d1766e` 净变更140个文件；相对人员 `6139472` 净变更132个文件。当前已合入人员载荷分支，不能继续按“人员与冰雪尚未合并”解释现状。历史记录仍注明原提交；全文现行描述以本提交为准。
-> 本报告的覆盖清单与验证深度分别说明，不能将文件数或通过项数量等同于无遗漏审计；参见[11.10](#sub-11-10)。
-> **本轮实测**：Release无OpenCV构建及CTest **5/5**；OpenCV＋10个示例全量构建成功，CTest **6/7**，`test_load_area` 六个断言失败。采用vendored／隔离脚本RKNN runtime；真实模型、NPU、现场精度与持续性能未验收。复现及失败诊断见[8.3](#sub-8-3)。
+**核验基线为 `refactor / 6aaf99e2e323e825e7f949d93e2a8d4a40d5080d`（2026-11-19 首轮，2026-11-20 补核）。** 源码仓库位于 `/home/tronlong/lyp/code/edgevision`，核验时工作区干净。对照上一版 `7d47290` 与本版的 4 个提交和 120 个净变更路径，并从固定提交导出独立快照构建。
+
+本次变更涉及业务 API 与 SONAME、模型文件名、示例资源装配及独立竖屏标定工具。当前执行结果见 [8.3](#sub-8-3)，迁移表见 [9.1](#sub-9-1)，变更范围见 [11.9](#sub-11-9)。真实 RKNN、板端相机、现场精度和持续性能仍待设备验收。
 
 **阅读提示**：本报告用于源码维护、宿主接入和技术交接。先看一个人员框如何变成告警，再查模块实现、接口与验证边界。
 
 **项目定位**：EdgeVision接收图像和起重机工况，返回人员、限位开关或卷扬冰雪的检测结果。相机采集、界面显示和实际执行报警由主控程序负责。
 
-**当前功能状态（7d47290）：**
+**当前功能状态（6aaf99e）**
 
 | 功能 | 代码现在做了什么 | 还缺什么／有什么限制 |
 | --- | --- | --- |
@@ -17,7 +16,7 @@
 | 高度限位 | 角度窗口内取证，完成后锁存结果；穿孔阈值及模型颜色可配置 | 基本臂条件未落实；边界与复位条件见5.6；穿孔效果未现场验收 |
 | 卷扬冰雪 | 非作业时定位卷扬、自动提取工作面并计量；最大有效对象比例参与连续三帧确认；支持模型RGB/BGR切换 | 工作面不可靠时未知，不退回整框；逐对象有效性未公开，真实精度／性能未验收 |
 
-**覆盖范围**：核对公共头、后端、三组业务与示例、模型文件身份、构建与测试，以及新增Qt标定工具。三组WorkingCondition已拆为各自命名空间类型；限位SONAME3、冰雪SONAME2，person与core仍SONAME1但已有公共结构／符号变化，宿主须同步头库重编。主机stub与合成图测试不能替代真实模型或设备验收。
+**业务库迁移。** 三组业务公共头各自定义图像、结果框、工况及模块号。人员、限位和冰雪的 SONAME 分别为 2、4、3，core 为 1。宿主须使用配套头库并重编。
 
 | 你想了解什么 | 建议阅读顺序 |
 | --- | --- |
@@ -29,7 +28,7 @@
 | 判断目前能否交付、优先修哪里 | [11.1：问题及影响](#sub-11-1)、[11.3：建议顺序](#sub-11-3) |
 | 查代码证据、旧版变化 | [1.3：文件覆盖](#sub-1-3)、[第13章：源码定位](#sec-13)；[11.6：架构迁移](#sub-11-6)、[11.8：五提交核验](#sub-11-8)；11.7保留前轮历史 |
 
-阅读时区分五种结论：**本次实测**是实际执行所得；**源码确认**是读到实现；**推导风险**是从调用条件推出的影响；**历史记录**属于注明的其它提交；**未验证**表示本次没有执行对应链路。源码相对路径均以实际仓库根为准，现行正文按7d47290，历史章节须用git show对应提交复核；本地源码链接用于打开工作树，不是不可变版本链接。
+阅读时区分五种结论：**本次实测**是实际执行所得；**源码确认**是读到实现；**推导风险**是从调用条件推出的影响；**历史记录**属于注明的其它提交；**未验证**表示本次没有执行对应链路。源码相对路径均以实际仓库根为准，现行正文按6aaf99e，历史章节须用git show对应提交复核；本地源码链接用于打开工作树，不是不可变版本链接。
 
 ## 文档目录
 
@@ -145,15 +144,15 @@
 
 ### 1.1 产品定位、固定版本与交付
 
-源码根为 `/home/tronlong/lyp/code/edgevision`，本文固定分析 `7d472900f790e1bf7abe0ada2ce82108b533b3c8`；资料目录与源码仓库分开管理。
+源码根为 `/home/tronlong/lyp/code/edgevision`，本文固定分析 `6aaf99e2e323e825e7f949d93e2a8d4a40d5080d`；资料目录与源码仓库分开管理。
 
 EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调用同步返回，UnderLoad可在内部异步刷新载荷分割缓存。宿主负责采集图像、装配工况、读取 YAML、调度实例和执行报警联锁；业务库把输入图像变成客户结构中的检测结果。当前正式推理实现只有 RKNN，主机调试用同一后端链接桩运行时。[构建入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:25)
 
 | 交付库／目标 | 功能号 | 公共入口 | 当前能力 |
 | --- | --- | --- | --- |
-| `person_detection` / `libperson_detection.so.1` | `0x0004/0x0005/0x0006` | `evs::person::{NearLoadDetector,UnderLoadDetector,UnderBoomDetector}` | 人员YOLOX、地面定位与告警；UnderLoad可选MobileSAM足迹；臂头臂况修正及可选跨路合并 |
-| `height_limit` / `libheight_limit.so.3` | `0x0007` | `evs::height_limit::Detector` | 单类 YOLOX、窗口状态机、可选 OpenCV 穿孔判定 |
-| `winch_snow` / `libwinch_snow.so.2` | `0x0008` | `evs::winch_snow::Detector` | 卷扬定位＋自动工作面计量，相交框独立计量、最大有效比例与三帧告警 |
+| `person_detection` / `libperson_detection.so.2` | `0x0004/0x0005/0x0006` | `evs::person::{PersonNearLoadDetector,PersonUnderLoadDetector,PersonUnderBoomDetector}` | 人员YOLOX、地面定位与告警；UnderLoad可选MobileSAM足迹；臂头臂况修正及可选跨路合并 |
+| `height_limit` / `libheight_limit.so.4` | `0x0007` | `evs::height_limit::HeightLimitDetector` | 单类 YOLOX、窗口状态机、可选 OpenCV 穿孔判定 |
+| `winch_snow` / `libwinch_snow.so.3` | `0x0008` | `evs::winch_snow::WinchSnowDetector` | 卷扬定位＋自动工作面计量，相交框独立计量、最大有效比例与三帧告警 |
 | `evs_core` / `libevs_core.so.1` | 底层无固定业务号 | `RknnBackend`、`Preprocessor`、`create_decoder()` | 模型加载、预处理、检测头解析、坐标逆映射及inferRaw多输入／原始float输出 |
 | 内嵌ALOG（不单独交付） | 无 | core导出的 `alg_log_set_cb()` | PIC静态归档仅链接进core；宿主使用客户集成套件的alog.h |
 
@@ -165,14 +164,14 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 
 | 层次 | 核验内容 | 结论边界 |
 | --- | --- | --- |
-| 固定版本与增量 | 7d47290完整提交；对5d1766e／6139472分别140／132个净变更路径 | 不把可移动分支名当作固定源码 |
+| 固定版本与增量 | 6aaf99e，较 7d47290 有 4 个新提交、120 个净变更路径 | 以固定提交复核 |
 | 静态源码 | 公共头、核心处理、三组业务、标定／倍率、配置、日志及示例 | 说明实际路径与触发条件，不保证所有缺陷均已发现 |
-| 当前主机构建与测试 | 无OpenCV 5/5；OpenCV 6/7，test_load_area失败；10示例编译 | 使用stub；Qt工具缺Qt5未配置成功；详见8.3 |
+| 当前主机构建与测试 | 无OpenCV 5/5；OpenCV 6/7，test_load_area失败；10示例编译 | 主机使用 stub，竖屏工具另用 RK3576 SDK 交叉编译，详见 8.3 |
 | 独立源码探针 | 0836b37验证人员预处理、分数下限／NMS、时间戳及ImageData布局；本轮未重复这些探针 | 独立探针不计入CTest，不是板端验证 |
 | 历史证据 | Python、旧数值探针和CI模拟均标明原提交 | 不转写为当前硬件或最新接口验收 |
 | 目标设备与现场 | 本轮未执行真实NPU、模型、相机、精度及长期运行 | 缺失证据与交付条件见11.2、11.4 |
 
-本轮重新核验相对两份原基线的净变更及现行调用链，并执行主机验证；历史结果不转写为新模型或硬件验收结论。
+本轮复核 7d47290 至 6aaf99e 的变更及相关调用方。历史执行记录按原提交引用。
 
 <a id="126-源码规模与核查覆盖"></a>
 <a id="sub-1-3"></a>
@@ -188,7 +187,6 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 | `include/evs/rknn_backend.h`、`src/backend/rknn/rknn_backend.cpp` | SDK生命周期、输入布局、检测解码及新增inferRaw原始张量通路 | 5.2、5.3 |
 | `src/backend/rknn/detection_rows.h`、`src/backend/rknn/yolo_decode.h` | 显式单类YOLOX及通用检测头／NMS | 5.3 |
 | `src/detection_decoder.cpp` | 行矩阵转Target，闭集decoder工厂 | 5.4 |
-| `modules/include/alg/alg_common.h` | 客户图像、像素框与模块号；工况移至各业务头 | 9.1～9.4 |
 | `modules/person_detection/include/alg/person_detection.h`、`modules/person_detection/src/person_detection.cpp` | 三种任务入口、来源数组、节流、合并与告警 | 5.5、7.4、9.4 |
 | `modules/person_detection/src/person_calibration.*`、`boom_condition.h` | JSON、单应、去畸变、镜像、最近倍率与臂况修正 | 5.5.2、5.5.5 |
 | `modules/person_detection/src/load_area/*.{cpp,hpp}` | 标定、候选、轮廓、垂直足迹、MobileSAM及编排 | 5.5.5 |
@@ -210,11 +208,11 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 | `examples/person_detection_py/code/packaged_selftest.py`、`examples/person_detection_py/code/test_*.py`、`examples/person_detection_py/code/tools/*.py` | GUI／几何测试、Windows打包与包自检；非本轮板端证据 | 6.5、8.4 |
 | `CMakeLists.txt`、`**/CMakeLists.txt`、`cmake/*` | 目标、安装包、版本生成、平台配置与检查入口 | 8.1～8.3、8.8 |
 | `modules/*/config/*.yaml`、`modules/person_detection/config/calibration/*`、`examples/person_detection_py/data/*.json` | 业务配置模板和标定格式；现场文件不能以样例替代 | 5.5.2、5.8、6.4 |
-| `tools/distance_calibration_demo/` | 独立Qt/OpenCV标定程序、触屏输入、本地图片及单元／UI测试；本机缺Qt5 | 6.4、8.3 |
-| `models/*`、`examples/person_detection_py/*.rknn`、根目录`stub_model_*.rknn` | 7份实际RKNN（含Python旧副本）、3个符号链接、ONNX及3份stub占位文件；限位示例旧zch文件已删除，6.6保留历史身份 | 6.6、8.3.1 |
+| `tools/distance_calibration_demo{,_portrait}/` | 两个独立 Qt/OpenCV/GStreamer 工程，含相机、内参、四点标定和测试。竖版另有独立启动与部署脚本 | 6.4、8.3 |
+| `models/*`、`examples/person_detection_py/person.rknn`、根目录 `stub_model_*.rknn` | 7 份实际 RKNN（含 Python 副本）、1 份 ONNX、3 份 stub 文件 | 6.6、8.3.1 |
 | README／CHANGELOG、`docs/`、Doxyfile、CI、格式配置及Python依赖／启动脚本 | 说明、依赖、文档生成和CI；历史记录按原版本解释 | 6.4～6.5、8.4、8.6 |
 
-以上文件组按 `7d47290` 的跟踪树核对，共214个路径（包括模型符号链接）。`src/`＋`include/`共8份C++／头、3,189行；`modules/`共35份C/C++／头（含.hpp及第三方JSON）、35,980行；`tests/`共7份C++／头、2,947行；`examples/`共39份C/C++／头／Python、12,441行；新增`tools/`共43份此类源码、7,215行。行数包含注释和空行，不是逐行审计量；第三方JSON与二进制模型不能算作自主算法审计。
+6aaf99e 有 **260 个跟踪路径**，其中相对 7d47290 的 120 个净变更路径已按目录与提交核对。其余源码沿公开调用链、构建装配和涉及的历史结论复核。未对全部 260 项逐文件逐行审查。第三方 JSON 核验包含关系与业务调用，二进制模型核验文件身份与可打印元数据。
 
 <a id="12-先理解这些术语"></a>
 <a id="sub-1-4"></a>
@@ -224,7 +222,7 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 | 报告中的名称 | 含义 |
 | --- | --- |
 | 宿主／主控 | 调用算法库的程序，提供图像与工况，读取结果并执行报警 |
-| Detector | 一个功能的检测器对象，保存模型、配置和必要的跨帧状态 |
+| 业务检测器 | 一个功能的检测器对象，保存模型、配置和必要的跨帧状态 |
 | 预处理／letterbox | 将原图调整为模型需要的颜色和尺寸；letterbox保持比例、空余处填灰 |
 | 推理／RKNN／NPU | 用模型计算检测结果；RKNN是这里使用的运行接口，NPU是板端的计算硬件 |
 | 解码／后处理 | 把模型输出的数字还原为目标类别、分数和检测框 |
@@ -241,7 +239,7 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 
 一次完整接入按以下顺序进行：
 
-1. **创建检测器**：选择人员、限位或冰雪功能，创建相应Detector对象。
+1. **创建检测器**：选择人员、限位或冰雪功能，创建相应的业务检测器。
 2. **初始化一次**：填入模型与阈值配置，调用 `initialize()`；返回0后继续。
 3. **逐帧检测**：提供有效图像和工况，调用 `detect()`；冰雪仅使用is_working字段决定跳帧。
 4. **先判断调用是否成功，再读业务结果**：返回0后，分别看目标、测量值、最终判定和告警。调用成功并不等于识别到了目标，也不等于确认安全。
@@ -261,9 +259,9 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 | 环境 | 源码／构建现状 | 本次验证 |
 | --- | --- | --- |
 | Linux x86_64＋vendored stub | 默认配置可构建 C++ 业务库与测试，不执行模型计算 | 无OpenCV／OpenCV构建、CTest 5/5及6/7已运行（后者load_area失败） |
-| Linux aarch64＋真实 RKNN | 工具链、环境变量与 runtime 选择存在；目标 RK3576/RK3588 | 未交叉编译、未上板 |
+| Linux aarch64＋SDK 的 RKNN runtime | CMake 接受 SDK 头、库及交叉工具链。模型与目标板须单独核对 | RK3576 Buildroot SDK 编译并检查三组业务及 10 个示例产物。板端未执行，见 6.2 |
 | Windows C++ | 有 MSVC UTF-8 配置，仍围绕共享库和 RKNN | 未构建；新增自动导出配置但作用域存在问题，未确认可交付 |
-| Python Windows 桌面工具 | Tk/OpenCV 标定、相机、地面测量及 PyInstaller 脚本 | 原提交Linux虚拟显示74项记录；e60d3be复验缺Tk，本轮未重跑、未打Windows包 |
+| Python Windows 桌面工具 | Tk/OpenCV 标定、相机、地面测量及 PyInstaller 脚本 | 原提交 Linux 虚拟显示 74 项。6aaf99e 的 16 个 Python 文件通过 AST 解析，本机缺 cv2、NumPy 和 Tk，未执行 GUI 动态测试 |
 | Python RKNN 探针 | 动态加载 `librknnrt`，直接执行单类 YOLOX | 未运行 NPU／相机 |
 | ONNX、QNN、旧 mock | 当前无相应 C++ 产品实现 | 不适用；入库 ONNX 不等于有执行入口 |
 
@@ -275,7 +273,7 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 
 客户入口仅接受紧凑 RGB24／灰度，不直接采集 `/dev/video*`，不接收相机流地址，也不执行主控报文解析。NV12/BGR、stride、DMA 等只在底层 `Frame/Preprocessor` 中可见，不能原样传给 `ImageData`。宿主需要做格式整备、图像时间戳管理、相机身份关联以及工况与图像的同步。
 
-当前UnderLoad默认使用后台线程刷新载荷分割，通过detect返回缓存与状态字段；不是回调式结果API。其余检测主链同步执行。无动态插件管理或网络服务。`height_limit_threading` 中的 threading 指穿绳／穿孔判定，不是多线程执行框架。[客户图像结构](/home/tronlong/lyp/code/edgevision/modules/include/alg/alg_common.h:48)、[穿孔类型](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit_threading.h:12)
+当前UnderLoad默认使用后台线程刷新载荷分割，通过detect返回缓存与状态字段；不是回调式结果API。其余检测主链同步执行。无动态插件管理或网络服务。`height_limit_threading` 中的 threading 指穿绳／穿孔判定，不是多线程执行框架。[人员图像结构](/home/tronlong/lyp/code/edgevision/modules/person_detection/include/alg/person_detection.h:55)、[冰雪图像结构](/home/tronlong/lyp/code/edgevision/modules/winch_snow/include/alg/winch_snow.h:37)、[限位图像结构](/home/tronlong/lyp/code/edgevision/modules/height_limit/include/alg/height_limit.h:47)、[穿孔类型](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit_threading.h:12)
 
 <a id="三目录结构总览"></a>
 <a id="sec-03"></a>
@@ -292,7 +290,7 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 
 ### 3.2 源码结构与阅读顺序
 
-以下是固定提交 `7d47290` 的源码导航树，逐项核对路径与CMake职责；按阅读需要选择展开，未展示全部214个跟踪路径。`build/`、本地交付目录及生成版本头不属于这棵跟踪源码树。模型统一以实际存放位置标注，不再把已删除的限位示例模型放在examples下。
+以下是固定提交 `6aaf99e` 的源码导航树，逐项核对路径与CMake职责；按阅读需要选择展开，未展示全部 260 个跟踪路径。`build/`、本地交付目录及生成版本头不属于这棵跟踪源码树。模型统一以实际存放位置标注，不再把已删除的限位示例模型放在examples下。
 
 ```text
 edgevision/
@@ -317,7 +315,6 @@ edgevision/
 ├── modules/
 │   ├── CMakeLists.txt              装配三组业务库
 │   ├── README.md
-│   ├── include/alg/alg_common.h    ImageData、业务框与模块号；工况在业务头
 │   ├── person_detection/
 │   │   ├── CMakeLists.txt          libperson_detection及生成版本头
 │   │   ├── include/alg/person_detection.h
@@ -368,28 +365,26 @@ edgevision/
 │                                  code/标定／地面GUI及测试工具、data/标定样例
 ├── models/
 │   ├── README.md
-│   ├── limit_switch.rknn
-│   ├── person_detection.rknn
-│   ├── person_near_load_boom.rknn   臂头独立模型
-│   ├── person_near_load.rknn       三个任务别名均链接person_detection.rknn
-│   ├── person_under_load.rknn
-│   ├── person_under_boom.rknn
-│   ├── winch_model.rknn
-│   ├── mobilesam_encoder_rk3588_fp16.rknn
-│   ├── mobilesam_decoder_rk3588_fp16.rknn
-│   └── yolov5s.onnx
+│   ├── limit_switch_v1.rknn
+│   ├── person_detection_v1.rknn
+│   ├── person_near_load_boom_v1.rknn   臂头独立模型
+│   ├── winch_model_v1.rknn
+│   ├── mobilesam_encoder_rk3588_fp16_v1.rknn
+│   ├── mobilesam_decoder_rk3588_fp16_v1.rknn
+│   └── yolov5s_v1.onnx
 ├── stub_model_height_limit.rknn    根目录3个4字节stub占位文件，不是真实模型
 ├── stub_model_person.rknn
 ├── stub_model_winch_snow.rknn
-├── tools/distance_calibration_demo/ 独立Qt相机／内参／四点标定及测试
+├── tools/distance_calibration_demo/          独立 Qt 标定工具
+├── tools/distance_calibration_demo_portrait/  竖屏标定工具
 ├── docs/                          三组业务API说明及groups.dox
 └── cmake/                         包导出／打包、版本模板、工具链与平台／警告／格式检查
 ```
 
 
-阅读次序建议：先看对应 `modules/*/include/alg/*.h` 与 `alg_common.h`，沿同名 `.cpp` 进入模型调用，再按需要读 `rknn_backend.cpp` 的检测收行、通用检测解码和新增原始张量三条通路。只读 README 容易遗漏 core 内部后处理、客户相机字段和阈值校验的实际差异。
+阅读次序建议：先看对应 `modules/*/include/alg/*.h`，沿同名 `.cpp` 进入模型调用，再按需要读 `rknn_backend.cpp` 的检测收行、通用检测解码和新增原始张量三条通路。只读 README 容易遗漏 core 内部后处理、客户相机字段和阈值校验的实际差异。
 
-版本头由 `cmake/version.h.in` 生成到构建目录并安装；源码目录不再保存四份版本头。`src/` 下预处理与decoder已拍平，`modules/` 保存三组功能及共享客户结构。
+版本头由 `cmake/version.h.in` 生成到构建目录并安装；源码目录不再保存四份版本头。`src/` 下预处理与decoder已拍平，`modules/` 保存三组功能和各自独立的客户结构。
 
 <a id="四核心架构设计"></a>
 <a id="sec-04"></a>
@@ -404,7 +399,7 @@ edgevision/
 flowchart TD
     HOST["主控：采集图像、同步工况、执行报警"]
     subgraph BUSINESS["业务共享库：按功能选择"]
-        PERSON["person_detection<br/>三个人员Detector、标定、可选合并、区域策略"]
+        PERSON["person_detection<br/>三个人员检测器、标定、可选合并、区域策略"]
         HEIGHT["height_limit<br/>重锤安装判断、检测窗口"]
         SNOW["winch_snow<br/>作业跳帧、卷扬候选、HSV面积判断"]
     end
@@ -442,11 +437,11 @@ flowchart TD
 
 ### 4.3 生命周期、所有权与并发
 
-所有客户 Detector 使用 PIMPL、禁用拷贝与移动。成功初始化后再次 `initialize()` 返回 0 并忽略新配置；替换模型须 `release()` 后重新初始化。人员检测模型与冰雪等路径使用局部backend及回滚对象，成功warmup要求实际推理成功；不能据此认定三组初始化所有阶段都完整回滚。UnderLoad的LoadAreaEngine在逐份标定加载后再读调试掩膜／SAM，后续失败可暂存已加载标定；外层在该失败路径直接返回，直到下次initialize、release或析构才清理，见8.3补充探针。这不表示初始化成功，也不是已证明不可回收的永久泄漏。
+五个业务检测类使用 PIMPL、禁用拷贝与移动。成功初始化后再次 `initialize()` 返回 0 并忽略新配置；替换模型须 `release()` 后重新初始化。人员检测模型与冰雪等路径使用局部backend及回滚对象，成功warmup要求实际推理成功；不能据此认定三组初始化所有阶段都完整回滚。UnderLoad的LoadAreaEngine在逐份标定加载后再读调试掩膜／SAM，后续失败可暂存已加载标定；外层在该失败路径直接返回，直到下次initialize、release或析构才清理，见8.3补充探针。这不表示初始化成功，也不是已证明不可回收的永久泄漏。
 
 `detect()` 同步返回；UnderLoad启用异步时会复制臂头图像交给后台线程。人员推理、限位和冰雪的RGB 借用原图，灰度在每次调用的局部 vector 中扩展为 RGB；预处理和后处理还会分配局部缓冲，旧版跨帧复用灰度缓冲的描述不再适用。输入有效期覆盖整个调用，异步任务保留自身图像副本；结果 vector 由调用者持有。
 
-同一实例的初始化、检测、热更新和释放必须串行。客户入口没有整体并发保护；UnderLoad内部worker／缓存有互斥和条件变量，不能据此并发调用同一Detector（load_area的warn_once另有日志去重锁）；`loaded_` 的 atomic 只保护一个状态位，不保护 SDK 上下文与容器。不同实例各有上下文，真实 SDK 多上下文并发吞吐与驱动约束仍需板测。[后端并发契约](/home/tronlong/lyp/code/edgevision/include/evs/rknn_backend.h:50)、[客户灰度转换](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:759)
+同一实例的初始化、检测、热更新和释放必须串行。客户入口没有整体并发保护；UnderLoad内部worker／缓存有互斥和条件变量，不能据此并发调用同一检测器（load_area的warn_once另有日志去重锁）；`loaded_` 的 atomic 只保护一个状态位，不保护 SDK 上下文与容器。不同实例各有上下文，真实 SDK 多上下文并发吞吐与驱动约束仍需板测。[后端并发契约](/home/tronlong/lyp/code/edgevision/include/evs/rknn_backend.h:50)、[客户灰度转换](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:759)
 
 <a id="sub-4-4"></a>
 
@@ -481,18 +476,18 @@ flowchart TD
 
 ### 5.2 RknnBackend：加载模型并执行推理
 
-`load()` 读取整个非空模型文件后调用 `rknn_init`，查询输入 0 和输出信息。输入要求 4 维、batch=1、NHWC/NCHW；I/O 数量只要求至少一个输入，没有严格拒绝多输入模型，旧检测推理方法后续只设置输入0，新inferRaw另行支持多输入（见本节末）。专用验证才要求三通道与单输出。[模型加载](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:158)
+`load()` 读取整个非空模型文件并创建上下文，先查询 I/O 数量和输入 0 属性，再尝试查询各输出供日志。输出属性查询失败会跳过该条日志。专用 `validateDetectionModel()` 才把输出属性查询失败、输出形状或元素数不符视为错误。它确认实际尺寸、三通道、单输出，未要求输入张量数等于 1。检测调用只提交输入 0；另有 `inferRaw()` 支持多输入。[模型加载](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:158)、[专用校验](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:293)
 
 | 环节 | 实际行为 |
 | --- | --- |
 | 空模型路径 | `InvalidParameter (0x1001)` |
 | 文件不可读／空文件 | `StorageRead (0x6001)`，不是统一 `ModelLoadFailed` |
-| `rknn_init`／I/O 查询失败 | `ModelLoadFailed (0x2002)` |
-| 输入形状／专用输出不符 | `ModelInvalidFormat (0x2003)` |
-| 输入为空／短于模型元素数 | `NullPointer`／`InvalidImageSize` |
+| `rknn_init` 失败／上下文为 0，或 I/O **数量**查询失败／输入数为 0 | `ModelLoadFailed (0x2002)` |
+| 输入 0 属性查询失败，输入维度、batch 或布局非法，或专用检测输出不符合契约 | `ModelInvalidFormat (0x2003)` |
+| 输入 vector 为空／短于 `in_w * in_h * in_c` 个输入字节 | `NullPointer`／`InvalidImageSize` |
 | SDK 设置输入、运行、取输出失败 | `InferFailed (0x3001)` |
 
-`init_timeout_s` 仍被忽略；客户头现明确“初始化超时控制预留，当前实现未启用”，没有实际deadline。`EVS_NPU_CORE_MASK` 可设置核亲和，但返回值未处理；这不是自动负载均衡或重试机制。
+`init_timeout_s` 为预留参数。核配置使用 `load(..., core_mask)`，非负参数优先，负值才取 `EVS_NPU_CORE_MASK`。结果为 0 时使用运行时默认，正值调用 `rknn_set_core_mask()`，当前未处理其返回值。人员从初始化时的 `DetectConfig` 传值，限位和冰雪走默认参数。
 
 FLOAT32 输入将 uint8 乘 `EVS_RKNN_INPUT_SCALE`（默认 1.0）转为 float；其它输入统一按 UINT8 提交给 SDK，`pass_through=0`，由 runtime 处理转换。输出 `want_float=1`，量化反量化由 SDK 完成；当前代码没有显式审核输出类型／zero-point／scale，因此不能宣称做过完整量化契约校验。[输入设置](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:506)
 
@@ -508,13 +503,13 @@ FLOAT32 输入将 uint8 乘 `EVS_RKNN_INPUT_SCALE`（默认 1.0）转为 float�
 
 ### 5.3 模型输出怎样变成检测框
 
-后端仍提供两种解析方式，但当前三个业务Detector均已选择严格的单类YOLOX通路。底层保留的通用兼容接口需要单独区分。
+后端仍提供两种解析方式，但当前三组业务检测器均已选择严格的单类YOLOX通路。底层保留的通用兼容接口需要单独区分。
 
 | 使用者 | 调用 | 模型输出的处理方式 |
 | --- | --- | --- |
 | 人员、限位、冰雪 | `inferDetectionRows(...,"yolox",1,...)`＋独立YoloXDecoder | 严格检查单输出／单类YOLOX张量，收成每行5个float的归一化框与分数 |
 | UnderLoad的MobileSAM分割支路 | `inferRaw()` | encoder单输入、decoder五输入；返回SDK浮点张量与shape，由分割模块后处理，不经过YOLOX收行 |
-| 直接使用底层RknnBackend的调用方 | `infer()` | 保留通用检测头兼容与84列输出；当前业务Detector不经过此接口 |
+| 直接使用底层RknnBackend的调用方 | `infer()` | 保留通用检测头兼容与84列输出；当前业务检测器不经过此接口 |
 
 人员初始化创建decoder，预热及逐帧检测均改用Rows。warmup=false时模型格式验证仍可能延后到首帧；warmup=true的Rows错误统一映为ModelLoadFailed。仅initialize成功不能代替实际推理验证。[人员初始化](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp)、[实际推理](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp)
 
@@ -532,7 +527,7 @@ FLOAT32 输入将 uint8 乘 `EVS_RKNN_INPUT_SCALE`（默认 1.0）转为 float�
 
 R 范围 1～100000，元素数与矩阵严格相符。YOLOX 采用 `(raw+grid)*stride` 与 `exp(raw)*stride`，分数为clamp(objectness,0,1)×clamp(class,0,1)，tw/th先钳到[-20,20]再exp；仍假设分数已sigmoid；该通路不读取 `EVS_YOLOX_SIGMOID`。零分仍保留合法几何；零分且几何无法表达时保留空行，正分几何异常则整帧失败。[形状](/home/tronlong/lyp/code/edgevision/src/backend/rknn/detection_rows.h:39)、[数值解析](/home/tronlong/lyp/code/edgevision/src/backend/rknn/detection_rows.h:108)
 
-此通路不做 NMS、Top-K 或业务阈值过滤，不接受任意 YOLOX 网格、v8 split 多输出或 v11 多头。三个业务Detector均不会自动获得通用helper的所有输出头兼容能力；人员自己的分数下限和NMS在业务层执行。
+此通路不做 NMS、Top-K 或业务阈值过滤，不接受任意 YOLOX 网格、v8 split 多输出或 v11 多头。三组业务检测器均不会自动获得通用helper的所有输出头兼容能力；人员自己的分数下限和NMS在业务层执行。
 
 <a id="sub-5-3-2"></a>
 
@@ -580,7 +575,7 @@ NearLoad仍接收臂头、左右长焦3路，UnderLoad接收同样3个图像但�
 其余人员候选规则未变：固定0.05下限后逐路业务NMS，再分shadow与display；shadow无地面映射且不是原始全候选；display继续用confidence及地面标定。NMS最坏平方比较、无Top-K，IoU未最终限幅。两模型共用DetectConfig和同一连续帧状态，公开inference_time_ms仅累计本次各路人员backend的last_run_us并整除1000，不含预处理、业务NMS、SAM、CPU足迹、异步图像及结果复制。证据：person_detection.cpp:96、1504、1511、1562。
 
 
-`NearLoadDetector` 接收臂头、左长焦、右长焦3路；`UnderLoadDetector` 也接收这3个图像参数，臂头用于载荷分割和足迹计算，不进入人员YOLOX推理。`UnderBoomDetector` 接收左右2路。空data人员推理路跳过，全部人员推理路为空报错（UnderLoad即左右长焦均空，臂头非空也不能代替）；任一实际执行路非法或推理失败，整次返回错误且可能保留旧公开结果。各路串行使用角色绑定的后端，NearLoad臂头可独立，固定单类YOLOX；按模型实际输入尺寸执行Rows解析，再由YoloXDecoder取类0。[执行入口](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1374)
+`PersonNearLoadDetector` 接收臂头、左长焦、右长焦3路；`PersonUnderLoadDetector` 也接收这3个图像参数，臂头用于载荷分割和足迹计算，不进入人员YOLOX推理。`PersonUnderBoomDetector` 接收左右2路。空data人员推理路跳过，全部人员推理路为空报错（UnderLoad即左右长焦均空，臂头非空也不能代替）；任一实际执行路非法或推理失败，整次返回错误且可能保留旧公开结果。各路串行使用角色绑定的后端，NearLoad臂头可独立，固定单类YOLOX；按模型实际输入尺寸执行Rows解析，再由YoloXDecoder取类0。[执行入口](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1374)
 
 客户图像仍为紧凑RGB24／灰度；内部目标格式改成BGR，letterbox贴左上、其余填114。单类模型、颜色和锚点与Python方向对齐，但CPU定点插值、边缘和后处理顺序仍不相同，不能据此认定真实输出已经一致。[预处理配置](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp)
 
@@ -620,11 +615,11 @@ detect_period_ms默认0，每次推理；大于0时按非空路时间戳的低32
 
 | 模块 | 区域及触发 | 无效工况 |
 | --- | --- | --- |
-| 0x0004 | 吊钩参考10m圆，作业中连续3次实际检测区内有人 | 策略写有区内立即报警，但参考点转换先把位置置未知，因此当前仍无法走到该分支 |
-| 0x0005 | actual_lifting有限且≥1吨才启用区域；优先载荷垂直足迹多边形，失败回退吊钩参考2m圆，作业中连续3次区内有人才报警 | 仅记录；吊重不足或非有限时区域关闭，仍返回人员结果 |
-| 0x0006 | 原点参考、半径max(50,hoist_radius)、轴0°±40°扇区，连续3次 | 仅记录 |
+| 0x0004 | 吊钩参考10m圆，作业中区内检出累计达到3次 | 策略写有区内立即报警，但参考点转换先把位置置未知，因此当前仍无法走到该分支 |
+| 0x0005 | actual_lifting有限且≥1吨才启用区域；优先载荷垂直足迹多边形，失败回退吊钩参考2m圆，作业中区内检出累计达到3次才报警 | 仅记录；吊重不足或非有限时区域关闭，仍返回人员结果 |
+| 0x0006 | 原点参考、半径max(50,hoist_radius)、轴0°±40°扇区，区内检出累计达到3次 | 仅记录 |
 
-工况检查臂长／幅度0～200、臂角0～90、is_working为0或1且浮点有限；作业条件为context_valid且任一作业／起升／伸缩标志为真。静止清计数，只有未知距离时保持计数，明确无区内且无未知目标才清零；计数属于一次多路调用，不属于单人或单相机。b88b8bd内部策略探针得到LogOnly、LogOnly、Alarm，证明该提交正例策略可达，未替代真实模型与标定的端到端验收。[策略实现](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:275)
+工况检查臂长／幅度0～200、臂角0～90、is_working为0或1且浮点有限；作业条件为context_valid且任一作业／起升／伸缩标志为真。有效工况下静止清计数。作业中，有区内目标即推进；无区内但有未知目标时保持，二者都没有才清零。无效工况和节流跳过也保持计数。计数属于一次多路调用，跳过或未知观察可以夹在三次命中之间。b88b8bd内部策略探针得到LogOnly、LogOnly、Alarm，证明该提交正例策略可达，未替代真实模型与标定的端到端验收。[策略实现](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:275)
 
 <a id="sub-5-5-4"></a>
 
@@ -638,7 +633,7 @@ detect_period_ms默认0，每次推理；大于0时按非空路时间戳的低32
 
 #### 5.5.5 载荷垂直足迹、MobileSAM与臂况修正
 
-UnderLoad初始化依次建立LoadAreaEngine、左右长焦人员引擎；async_enabled默认true时再创建后台线程。每实例各持载荷encoder/decoder上下文，不与人员模型或其它实例共享。video_channel仍允许[boom,left,right]或[left,right]，三项时删去臂头项后交给人员引擎；只有臂头图不能代替至少一份长焦人员输入。已初始化再次initialize仍忽略新配置；载荷模型、标定、自动模式及缓存参数均需release后重建。证据：person_detection.cpp:1699、1716、1746、1785、1802。
+UnderLoad初始化依次建立LoadAreaEngine、左右长焦人员引擎；async_enabled默认true时再创建后台线程。每实例各持载荷encoder/decoder上下文，不与人员模型或其它实例共享。video_channel仍允许[boom,left,right]或[left,right]，三项时删去臂头项后交给人员引擎；只有臂头图不能代替至少一份长焦人员输入。已初始化再次initialize仍忽略新配置；载荷模型、标定、自动模式及缓存参数均需release后重建。证据：person_detection.cpp:1701、1716、1746、1785、1802。
 
 | 阶段 | 当前实现 |
 | --- | --- |
@@ -652,7 +647,7 @@ UnderLoad初始化依次建立LoadAreaEngine、左右长焦人员引擎；async_
 
 证据：load_area_engine.cpp:33、239、300、357、443、467、615、696；mobilesam.cpp:267、305、349、417、525、605、652、710、763；polygon.cpp:117。
 
-异步线程的门控与人员告警门控不同：on_frame使用原始working_cond，只有is_working非0且吊重有限≥1吨才保持激活；is_working=0或吊重不足/非有限会清缓存并置取消。context_valid=false只阻止新任务入队，不直接清已有有效缓存。人员引擎稍后才sanitize工况并使用context_valid&&(is_working!=0||hoist_moving||telescope_moving)。因此is_working=0但hoist_moving=true时，人员策略认为在作业，异步载荷仍DISABLED；非法is_working=2且context_valid=true也可能先排入SAM任务，后续人员策略将工况判无效。关闭异步时，载荷计算仍只按吊重门控，静止时可能先做SAM、结果发布时再清为DISABLED；不要将同步和异步执行条件写成完全相同。进一步按实现推导：async=false、is_working=0而hoist_moving=true且重量≥1吨时，人员引擎可用polygon／回退圆判区，连续区内可报警；外层却按is_working=0清几何并标DISABLED，可能同返WARN与DISABLED。该组合未用真实模型实测，不应据source推断必无区域告警。证据：person_detection.cpp:165、449、607、713、1439、1824、1861。
+异步线程的门控与人员告警门控不同：on_frame使用原始working_cond，只有is_working非0且吊重有限≥1吨才保持激活；is_working=0或吊重不足/非有限会清缓存并置取消。context_valid=false只阻止新任务入队，不直接清已有有效缓存。人员引擎稍后才sanitize工况并使用context_valid&&(is_working!=0||hoist_moving||telescope_moving)。因此is_working=0但hoist_moving=true时，人员策略认为在作业，异步载荷仍DISABLED；非法is_working=2且context_valid=true也可能先排入SAM任务，后续人员策略将工况判无效。关闭异步时，载荷计算仍只按吊重门控，静止时可能先做SAM、结果发布时再清为DISABLED；不要将同步和异步执行条件写成完全相同。主机以单个正分人员框、合成四点标定（定位距离 0.651 m）、有效工况、吊重 1 吨、is_working=0 和 hoist_moving=true 对照。同步三帧告警依次为 0、0、1，末帧的载荷缓存状态和区域来源仍为 DISABLED；异步同输入的三帧告警均为 0，状态和来源也均为 DISABLED。该探针通过隔离 stub 注入人员模型输出。[同步／异步对照](/tmp/edgevision_6aaf99e_audit.LLQHtU/person-work-probe/result.log)证据：person_detection.cpp:165、449、607、713、1439、1824、1861。
 
 后台首次无有效缓存立即尝试；有效成功缓存以其工况为比较基线，到上次推理结束后30s，任一吊重/钢绳/臂角/臂长变化达到0.5吨/.2m/5°/.5m才重推（代码为≥，头注释写“超过”不精确）。immediate_on_large_change=true允许不等周期；失败或尚无有效缓存时按周期重试，不要求工况变化。计时使用steady_clock，非图像timestamp_ms。已有有效缓存时后台重推不阻塞前台取旧结果；最近一次推理失败则仍用未超龄旧多边形并标STALE。缓存年龄从成功完成时刻开始算，默认超过300s清掉并回退2m圆；0表示不设年龄上限。过龄清除后实际状态通常为INFERRING/EMPTY/NO_RESULT，不能断言一定STALE；STALE代码实际上表示保留旧有效缓存且最近推理失败。图像内容、尺寸、zoom_ratio、hoist_radius、移动标志变化本身不参与重推条件；缓存像素轮廓/米制足迹不按当前工况重新投影。故周期未到、条件变化不足、上下文失效或换倍率时仍可能消费旧几何，须由宿主理解缓存年龄和状态，不能把输出称为当前帧重新测量。证据：person_detection.cpp:449、500、545、568、593、626。
 
@@ -675,7 +670,7 @@ UnderLoad初始化依次建立LoadAreaEngine、左右长焦人员引擎；async_
 
 载荷GroundMapper会从内参／单应推导外参；若推导中心与JSON给定中心差异>5cm，仅警告而不拒绝，提示框／显示投影与足迹射线缩放可能依赖不一致的姿态信息，需校验标定数据自洽。原框提示模式SAM后处理没有最小IoU门槛，也未逐值拒绝非有限IoU／logit；auto模式另有质量与稳定性门槛。触边候选仅记录标志、不因截断直接拒绝，孔洞被外轮廓填平。这些不由当前合成stub证明正确。
 
-本节简写person_detection.cpp指`modules/person_detection/src/person_detection.cpp`；load_area_engine.cpp、mobilesam.cpp、polygon.cpp均在`modules/person_detection/src/load_area/`。行号对应7d47290。测试失败与单变量诊断见8.3，不能以合成stub代替现场验收。
+本节简写person_detection.cpp指`modules/person_detection/src/person_detection.cpp`；load_area_engine.cpp、mobilesam.cpp、polygon.cpp均在`modules/person_detection/src/load_area/`。行号对应 6aaf99e。测试失败与单变量诊断见8.3，不能以合成stub代替现场验收。
 
 <a id="sub-5-6"></a>
 
@@ -689,7 +684,7 @@ UnderLoad初始化依次建立LoadAreaEngine、左右长焦人员引擎；async_
 
 固定单类YOLOX，左上letterbox；客户图像仍RGB／灰度，ModelConfig.input_bgr决定模型张量RGB（C++默认false）或BGR（YAML显式true）。按confidence解码，最高分框送安装判定；公开detections已经过阈值，与“未过滤影子输入”注释不符；nms_threshold仍未参与业务NMS。
 
-限位独立使用`evs::height_limit::WorkingCondition`（context_valid、boom_length、boom_angle），库为3.0.0.0／SONAME3。枚举仍为Unknown=0、NotInstalled=1、Wrong=2、Correct=3。`inferred`表示本次推理，`decided`表示已有最终判定；形成锁存后后续调用可持续decided=true且inferred=false，不是只在结窗帧置true。无框结窗为MATCH＋NotInstalled＋WARN，Unknown不报警。
+限位独立使用`evs::height_limit::WorkingCondition`（context_valid、boom_length、boom_angle），库为 4.0.0.0（SONAME 4）。枚举仍为Unknown=0、NotInstalled=1、Wrong=2、Correct=3。`inferred`表示本次推理，`decided`表示已有最终判定；形成锁存后后续调用可持续decided=true且inferred=false，不是只在结窗帧置true。无框结窗为MATCH＋NotInstalled＋WARN，Unknown不报警。
 
 **零阈值边界仍在**：confidence=0允许零分框，stub的8400个零分框可进入安装路径；无OpenCV有框返回Unknown，不能用零阈值观察低分而忽略告警变化。源码：`modules/height_limit/include/alg/height_limit.h:49`、`src/height_limit.cpp:499`（后者相对模块目录）。
 
@@ -703,7 +698,7 @@ AlgorithmConfig默认start=5°、finish=75°、stall=0.05°、min_frames=10、st
 | --- | --- |
 | 无锁存，无效工况或角度<start | 不推理，清窗口，Unknown／NO_RESULT |
 | 无锁存，在[start,finish]但未到周期 | 返回空结果、inferred=false，保持窗口；不检查静止超时 |
-| 无锁存，在窗且到周期 | 更新角差／静止计时后推理，累计推理帧；达到min_frames或静止超时则结窗 |
+| 无锁存，在窗且到周期 | 先更新角差／静止计时。成功推理并发布观察时累计帧数，达到帧数或静止超时则结窗。转换／推理失败返回错误，已经更新的静止计时与上次角度保留 |
 | 有窗口观察后角度>finish | 不推理，以已有证据结窗 |
 | 无窗口观察首次角度>finish | decided＋MATCH＋Unknown，不建立锁存；之后进入区间仍可开始 |
 | 已锁存 | 合法图像帧回传锁存状态、报警和result_code，decided=true、inferred=false，框空／耗时0 |
@@ -725,17 +720,17 @@ AlgorithmConfig默认start=5°、finish=75°、stall=0.05°、min_frames=10、st
 
 <a id="sub-5-7"></a>
 
-### 5.7 卷扬冰雪库（7d47290）
+### 5.7 卷扬冰雪库（6aaf99e）
 
-当前入口仍为 `evs::winch_snow::Detector` 的四个API，内部以单类YOLOX定位卷扬，新增自动工作面提取后再计量冰雪。此节取代6139472的冰雪现状描述；人员分支原有的单帧告警、两对象上限及错误残留，仅按[11.8历史分支核验](#sub-11-8)解释。
+当前入口仍为 `evs::winch_snow::WinchSnowDetector` 的四个API，内部以单类YOLOX定位卷扬，新增自动工作面提取后再计量冰雪。此节取代6139472的冰雪现状描述；人员分支原有的单帧告警、两对象上限及错误残留，仅按[11.8历史分支核验](#sub-11-8)解释。
 
 <a id="sub-5-7-1"></a>
 
 #### 5.7.1 接口、初始化与颜色顺序
 
-`initialize(WinchSnowConfig)`、`detect(image,working_cond,result)`、`updateConfig(DetectConfig)`、`release()`名称保留；detect的工况类型已变为evs::winch_snow::WorkingCondition，C++符号改变，见9.1。新 `ModelConfig::input_bgr` 仅控制模型预处理输出：false为RGB（C++默认），true为BGR；公共输入仍为紧凑RGB24／灰度，计量使用原图。仓库YAML显式 `input_bgr:true`、`warmup:true`，C++结构两者默认仍为false；不能从模型三通道形状推断颜色顺序。
+`initialize(WinchSnowConfig)`、`detect(image,working_cond,result)`、`updateConfig(DetectConfig)`、`release()`名称保留；当前类为 `WinchSnowDetector`，detect 使用本模块的图像与工况类型，C++ 符号迁移见 9.1。`ModelConfig::input_bgr` 仅控制模型预处理输出：false为RGB（C++默认），true为BGR；公共输入仍为紧凑RGB24／灰度，计量使用原图。仓库YAML显式 `input_bgr:true`、`warmup:true`，C++结构两者默认仍为false；不能从模型三通道形状推断颜色顺序。
 
-初始化检查相机0～254、非空路径、宽高0～8192及三个阈值有限且在[0,1]；任一维0则两维取模型尺寸。无OpenCV返回NotSupported。模型加载后无论warmup如何都执行 `validateDetectionModel("yolox",1,w,h)`；预热失败保留具体模块错误，不统一折叠为ModelLoadFailed。已初始化再次调用直接成功，不切配置；改变input_bgr、模型或相机须release后重建。
+初始化检查相机0～254、非空路径、宽高0～8192及三个阈值有限且在[0,1]；任一维0则两维取模型尺寸。通过配置校验后，无 OpenCV 构建在打开模型前返回 NotSupported。模型加载后无论warmup如何都执行 `validateDetectionModel("yolox",1,w,h)`；预热失败保留具体模块错误，不统一折叠为ModelLoadFailed。已初始化再次调用直接成功，不切配置；改变input_bgr、模型或相机须release后重建。
 
 检测先校验初始化及图像，只有is_working恰为1时成功跳过，清候选、比例、耗时与连续计数，保留配置相机号。普通错误返回及捕获的标准异常统一清结果、清计数，相机回到0xFFFFFFFF。本模块WorkingCondition现仅保留is_working一个int，不再有其它工况字段。
 
@@ -771,7 +766,7 @@ HSV及纹理阈值仍为内部固定规则；12858fe曾开放S/V，6b90a20已收
 
 ### 5.8 哪些配置可以动态修改
 
-本节按7d47290；冰雪input_bgr只在初始化读取。三组初始化只接受C++ Config，不解析YAML；五份业务模板由宿主或C++示例转换成结构。人员camera.video_channel已有对应结构，image_width/image_height及canary仍由宿主负责；限位六示例读取三个角度及两个穿孔阈值；其中五个读取input_bgr，count_demo漏读，仍用RGB，与YAML true不一致，不读取min_frames／still_timeout_ms。模型和标定相对路径按进程工作目录解释，不自动相对YAML目录。
+本节按 6aaf99e；冰雪input_bgr只在初始化读取。三组初始化只接受C++ Config，不解析YAML；五份业务模板由宿主或C++示例转换成结构。人员camera.video_channel已有对应结构，image_width/image_height及canary仍由宿主负责；限位六示例读取三个角度及两个穿孔阈值；其中五个读取input_bgr，count_demo漏读，仍用RGB，与YAML true不一致，不读取min_frames／still_timeout_ms。人员和限位的相对路径按工作目录解释。冰雪暂存 YAML 与外部 YAML 的相对模型解析规则见 6.2。
 
 | 更新项 | 人员 | 高度限位 | 冰雪 |
 | --- | --- | --- | --- |
@@ -786,7 +781,7 @@ HSV及纹理阈值仍为内部固定规则；12858fe曾开放S/V，6b90a20已收
 | 模型／输入尺寸 | 需释放重建 | 需释放重建 | 需释放重建 |
 | 跨帧状态 | 更新不清连续计数 | 更新不清窗口或锁存 | 任一阈值实际变化清三帧计数；相同／非法更新保持 |
 
-人员新增NMS使用处钳值不等于拒绝非法更新。客户头写有“自动校验、非法不更新”，但人员／限位 `updateConfig()` 只有直接赋值，NaN、负值、>1可返回成功，不能将头注释当成已经落实的契约。[人员更新](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1684)、[限位更新](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit.cpp:694)
+人员新增NMS使用处钳值不等于拒绝非法更新。客户头写有“自动校验、非法不更新”，但人员／限位 `updateConfig()` 只有直接赋值，NaN、负值、>1可返回成功，不能将头注释当成已经落实的契约。[人员更新](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1686)、[限位更新](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit.cpp:694)
 
 <a id="六工具与辅助能力详解"></a>
 <a id="sec-06"></a>
@@ -832,7 +827,7 @@ UnderLoad示例新增--steel-rope-height（默认0）及--zoom-ratio（默认0�
 
 该历史独立探针未入库，属于示例适配验证，不是算法公共Config解析行为。库不直接读YAML；对已构造且非空的非法prompt_box，LoadAreaEngine仍会拒绝。读取器（`6139472:examples/person_detection/under_load_demo/demo_common.h:52`）、配置映射（`6139472:examples/person_detection/under_load_demo/demo_common.h:304`）。
 
-根 `EVS_BUILD_EXAMPLES=ON` 构建6个限位、3个人员和1个冰雪示例，共10个；三类目录可独立find_package构建。示例链接业务target＋core，将图片转成紧凑RGB；--image可把同一图片送到多个角色，仅用于接入检查。自带简易YAML解析器支持所用键值／行内列表；模型及标定转绝对路径时以进程工作目录为基准。[根示例入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:165)
+根 `EVS_BUILD_EXAMPLES=ON` 构建6个限位、3个人员和1个冰雪示例，共10个；三类目录可独立find_package构建。示例链接业务target＋core，将图片转成紧凑RGB；--image可把同一图片送到多个角色，仅用于接入检查。自带简易YAML解析器支持所用键值／行内列表；人员和限位的相对模型／标定路径以工作目录为基准。冰雪若传入 YAML 与 `argv[0]` 同目录下 `winch_snow.yaml` 指向同一文件，则先把该 YAML 的父路径拼到相对模型路径前。其它冰雪 YAML 的相对模型路径按工作目录解析。[根示例入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:165)
 
 上一轮b88b8bd的显示改动保留在宿主示例：限位angle／count／interval／still打印每次infer_ms，batch累计本图耗时并除以指定调用次数。该数值来自已整数毫秒化的backend计时，不是全链路延迟或FPS。限位batch及人员标注改为白底黑边黑字，尽量把文字移入图内；极小图或长文本仍可能裁切。
 
@@ -842,18 +837,18 @@ OpenCV优先显式指定含OpenCVConfig.cmake的 `OpenCV_DIR`；原两份build.s
 
 | 项目 | 当前情况 |
 | --- | --- |
-| 限位／人员compat产物 | 这两份build.sh在构建后删除示例目录的libglibc238_compat.so，后续未恢复；启用该兼容分支时会缺少已链接的运行库。未执行板端脚本，此项为源码确认 |
-| 默认模型 | 限位与人员示例已统一从根models/复制limit_switch.rknn、person_detection.rknn；旧zch副本已删除，冰雪使用winch_model.rknn，见6.6 |
+| 限位／人员 compat 产物 | RK3576 SDK、OpenCV 4.9.0 交叉构建实测，两组脚本均退出 0，九个示例 ELF 均在 `DT_NEEDED` 声明 `libglibc238_compat.so`，对应交付目录均缺该文件。脚本先构建再删除，后续未恢复。冰雪脚本先清理后构建，产物目录保留该库。[ELF 和文件核验](/tmp/edgevision_6aaf99e_audit.LLQHtU/business-aarch64-elf.log) |
+| 版本化模型 | 限位脚本复制 `limit_switch_v1.rknn`，人员脚本复制通用人员、独立臂头、两份 MobileSAM。冰雪资源任务按模型原始文件名暂存 |
 | 运行库复制 | 当前无需单独复制alog，脚本残留libalog匹配不再影响新产物；RKNN runtime由目标板提供或另行交付，OpenCV传递依赖仍需配套 |
-| 限位／人员构建目录／SDK | 默认已统一build，自定义BUILD_DIR未向示例传edgevision_DIR；默认交叉SDK／环境脚本路径仍属于原开发机 |
-| 人员演示文件 | 同一个单类模型复制为3个名字，现C++已使用单类YOLOX；模型与现场匹配仍未验收，同一局部JSON复制多路及倍率也不能代表真实车体标定 |
+| 自定义构建目录 | 三份脚本均将 `BUILD_DIR/cmake` 显式传给示例的 `edgevision_DIR`。默认工具链与环境路径仍来自原开发环境 |
+| 人员演示标定 | 样例将同一份局部标定复制给多路及倍率。实车接入需使用各相机和倍率的标定文件 |
 | compat函数 | 负数fmod语义仍与标准不同；主机无优化独立链接还暴露缺libm的trunc引用，Release优化探针可通过，详见8.3.6 |
 
-冰雪build.sh自定义目录及资源更新已在本轮9项回归中验证，采用主机工具链／stub SDK模拟，非板端部署。MobileSAM文件虽已入库，现有人员build.sh只复制person_detection.rknn到三个人员模型名，不会自动部署两个分割模型；需宿主配套部署和填写路径。
+冰雪使用独立资源任务，替换模型时更新产物目录中的 YAML。测试覆盖自定义构建目录、跨工作目录读取暂存资源及带特殊字符的文件名。详见[四 API 调用链第 11 章](卷扬冰雪四个对外API调用链分析_0836b37.md#section-11)。
 
-两份部署脚本仅做语法和源码核查；本轮未执行真实交叉编译、脚本整包部署或上板运行。[限位部署脚本](/home/tronlong/lyp/code/edgevision/examples/height_limit/build.sh:74)、[人员部署脚本](/home/tronlong/lyp/code/edgevision/examples/person_detection/build.sh:75)
+三套业务示例以 RK3576 Buildroot SDK 实际运行 `build.sh`，使用同一自定义 `BUILD_DIR` 和三个独立 `EXAMPLE_BUILD_DIR`。10 个可执行文件均为 aarch64，`RPATH` 均为 `$ORIGIN`。检查三个缓存中的 `edgevision_DIR` 均指向自定义构建目录。限位、冰雪及人员四份模型都按发布名复制，SHA-256 与快照一致。core 链接 SDK 随附的 `librknnrt.so`，ELF 依赖项记录其 SONAME，未写入 RPATH／RUNPATH。目标板加载、推理与兼容函数语义仍待执行验证。[冰雪](/tmp/edgevision_6aaf99e_audit.LLQHtU/winch_snow-aarch64.log)、[限位](/tmp/edgevision_6aaf99e_audit.LLQHtU/height_limit-aarch64.log)、[人员](/tmp/edgevision_6aaf99e_audit.LLQHtU/person_detection-aarch64.log)
 
-**7d47290示例增量**：NearLoad读取臂头独立模型；UnderLoad读取自动SAM／异步缓存参数，支持等待后台、逐帧间隔和工况步进，输出候选、掩膜、面积与缓存状态。当前YAML已启用双SAM模型，但person的build.sh仍未复制SAM与臂头专用模型，实际部署须补齐所配置文件。限位angle用两轮展示锁存／复位；batch逐图先送有效0°武装重开，start≤0时不支持这一办法。count示例漏读input_bgr而保留RGB，其余五例按YAML切换，不能笼统称六例颜色配置一致。冰雪图片／序列示例详见四API专文第11章，本轮9项完整回归通过。
+人员 NearLoad 读取可选的臂头模型路径。UnderLoad 示例的工况步进调节吊重和绳高。`--wait-load-ms` 用相同图像继续调用 detect，遇到非 EMPTY／INFERRING 状态时附加一帧记录；调用非零则停止轮询。JSON 导出轮廓、候选、面积、缓存状态及掩膜宽高，有臂头图且指定 `--out` 时用掩膜像素绘制 JPG。[输出实现](/home/tronlong/lyp/code/edgevision/examples/person_detection/under_load_demo/main.cpp:215)、[轮询实现](/home/tronlong/lyp/code/edgevision/examples/person_detection/under_load_demo/main.cpp:412)限位 angle 用两轮展示锁存／复位，batch 逐图先送有效 0° 武装重开，start≤0 时该办法无法重开。count 示例未读取 input_bgr，使用默认 RGB，其余五例读取 YAML。
 
 <a id="sub-6-3"></a>
 
@@ -888,7 +883,7 @@ GUI要求参考图、测量图和内参尺寸一致；`person_detect.py` 的加�
 
 入库 `相机1地面标定_20261028_141506.json` 为1920×1080、约0.803×1.604m四点区域；`world_points_m` 已是米，不因原输入单位cm再乘0.01。文件中的历史相机姿态／RMS不是本次独立标定结果。C++现可经CalibrationConfig加载同格式JSON，但现场必须重新确认四点世界坐标已统一到车体参考系，不能直接把该局部样例用于区域告警。[数据文件](/home/tronlong/lyp/code/edgevision/examples/person_detection_py/data/相机1地面标定_20261028_141506.json:1)
 
-**新增独立C++ Qt标定工具（7d47290）**：`tools/distance_calibration_demo`不链接算法库或RKNN，根CMake不装配它；需独立CMake、Qt5≥5.12(Core/Gui/Widgets)、OpenCV4(core/imgproc/imgcodecs/calib3d)、GStreamer≥1.16和Threads。三页为相机采集、内参、四点标定；v4l2src mmap→videoconvert→RGB appsink，复制帧交付Qt，没有RGA／NPU。数据目录依次尝试--data-dir、程序旁data、Qt AppData、临时目录；配置为JSON，日志application.log。
+**横屏 C++ Qt 标定工具**：`tools/distance_calibration_demo`不链接算法库或RKNN，根CMake不装配它；需独立CMake、Qt5≥5.12(Core/Gui/Widgets)、OpenCV4(core/imgproc/imgcodecs/calib3d)、GStreamer≥1.16和Threads。三页为相机采集、内参、四点标定；v4l2src mmap→videoconvert→RGB appsink，复制帧交付Qt，没有RGA／NPU。数据目录依次尝试--data-dir、程序旁data、Qt AppData、临时目录；配置为JSON，日志application.log。
 
 内参按文件SHA去重，经典棋盘失败回退SB，可缩图检测后还原角点；取有效图最多的同分辨率组、至少3张，拒绝整组近乎同视角而非逐对剔除。保存K、D、外参、总体／逐图重投影误差，支持JSON/YAML；少图、高RMS及可疑视角等给提示。离线--calibrate-dir仍构造QApplication，需可用Qt平台。
 
@@ -896,34 +891,38 @@ GUI要求参考图、测量图和内参尺寸一致；`person_detect.py` 的加�
 
 四点页新增触屏数字键盘和本地图片选择，图像分辨率／镜像／相机倍率仍须匹配现场；这不是检测精度验收。源码阅读入口为`tools/distance_calibration_demo/src/calibrate/{calibration,ground_model}.cpp`、`src/ui/four_point_tab.cpp`和`src/ui/touch_number_dialog.cpp`。本机配置因缺Qt5失败，未编译或运行其测试；源码中默认DC_BUILD_TESTS=ON注册1个dc_tests，内部16个测试函数，不能写成CTest16/16通过。
 
+**竖屏 Qt 标定工具。** `tools/distance_calibration_demo_portrait` 是独立 CMake 工程。与横屏目录对照，标定、地面几何、相机采集模块及测试源文件相同。变化集中于 UI、入口和部署。四点页改用垂直分隔与可滚动控件区，保留本地图片、数字键盘和四点世界坐标；入口增加 `--fullscreen`。构建脚本默认加载 RK3576 Buildroot SDK，`NATIVE=1` 切换为本机编译。部署脚本先执行构建，再经 SSH/SCP 上传程序、README 和启动脚本。若 `lib/` 中有任意非 README* 的普通文件，就上传该目录下通配符匹配的内容。本次执行交叉编译并通过 `file` 检查主程序和 `dc_tests` 为 aarch64 ELF，设备侧测试未运行。[竖屏工程](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo_portrait/CMakeLists.txt:1)、[构建脚本](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo_portrait/build.sh)、[部署脚本](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo_portrait/deploy.sh)
+
+**竖屏启动的进程条件。** `6aaf99e` 的 `run.sh` 在 `set -euo pipefail`、程序存在性检查及 Wayland 环境配置之前调用 `killall daemons`、`killall vms133`、`killall wpa_supplicant`。脚本按进程名执行，未核对进程所持视频节点，也未在启动前确认节点已释放。单条命令失败时仍继续，找不到可执行文件也会先尝试终止进程。最后默认添加 `--fullscreen`，`FULLSCREEN=0` 仅取消这个参数。替身命令验证了上述执行顺序、终止命令返回失败后继续执行，以及 `FULLSCREEN=0` 的参数行为。目标板启动尚未运行。[替身命令日志](/tmp/edgevision_6aaf99e_audit.LLQHtU/path-and-launch.log)[启动脚本](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo_portrait/run.sh:1)
+
 <a id="sub-6-5"></a>
 
 ### 6.5 Windows 包装与文档生成
 
 打包脚本限定 Windows x64，PyInstaller onedir/windowed，排除camera入口、测试及不相关大依赖；冻结后数据优先EXE旁data，不可写回退LOCALAPPDATA。验证脚本解压到新中文目录，清理Python／Conda环境，运行EXE `--self-test`，覆盖合成棋盘／投影、文件读写及Tk窗口，不开相机。[构建脚本](/home/tronlong/lyp/code/edgevision/examples/person_detection_py/code/tools/build_windows.py:67)、[包装验证](/home/tronlong/lyp/code/edgevision/examples/person_detection_py/code/tools/verify_windows_package.py:15)
 
-本次没有生成或执行 Windows EXE/ZIP，74项Linux测试不能替代Windows移机验证。Doxyfile已改为当前alog和modules目录，并新增 `docs/groups.dox`；仍遗漏共享客户头所在的 `modules/include`，生成版本头也不在源码扫描目录。[Doxyfile](/home/tronlong/lyp/code/edgevision/Doxyfile:10)
+本次没有生成或执行 Windows EXE/ZIP，74项Linux测试不能替代Windows移机验证。Doxyfile已改为当前alog和modules目录，并新增 `docs/groups.dox`；旧共享客户头已删除，生成版本头仍不在源码扫描目录。[Doxyfile](/home/tronlong/lyp/code/edgevision/Doxyfile:10)
 
 <a id="sub-6-6"></a>
 
 ### 6.6 模型资产与元数据
 
-按7d47290实际跟踪文件计算如下；仅静态身份核对，未执行真实模型。
+下表为 6aaf99e 的实际跟踪文件。SHA-256 用于复核文件身份。
 
 | 文件 | 字节数 | SHA-256 |
 | --- | ---: | --- |
-| `models/limit_switch.rknn` | 10,665,756 | `b6ef5f28ef733fb05ea7e5db159a9cb4b7371d8c5a072f46d3085c5d9cbe8701` |
-| `models/winch_model.rknn` | 10,665,756 | `aa328d06f185bdf126a10b0357a28caa1249246e89e14474eb7669b9237550b7` |
-| `models/person_detection.rknn` | 10,665,756 | `4ee804d1b9c1c99571b7bf436795705833ca1809bf707717eb0a74196c5778c9` |
-| `models/person_near_load_boom.rknn` | 10,665,756 | `2694e000894c4b058695d2e8a2e73cb07f6a7ea97ffda46613d2290db6eb9fea` |
+| `models/limit_switch_v1.rknn` | 10,665,756 | `b6ef5f28ef733fb05ea7e5db159a9cb4b7371d8c5a072f46d3085c5d9cbe8701` |
+| `models/winch_model_v1.rknn` | 10,665,756 | `aa328d06f185bdf126a10b0357a28caa1249246e89e14474eb7669b9237550b7` |
+| `models/person_detection_v1.rknn` | 10,665,756 | `4ee804d1b9c1c99571b7bf436795705833ca1809bf707717eb0a74196c5778c9` |
+| `models/person_near_load_boom_v1.rknn` | 10,665,756 | `2694e000894c4b058695d2e8a2e73cb07f6a7ea97ffda46613d2290db6eb9fea` |
 | `examples/person_detection_py/person.rknn` | 10,665,756 | `1276daa08004ff2d37ec84ffdb83a968647038bcdac14e2e86f109e91aa7ced5` |
-| `models/mobilesam_encoder_rk3588_fp16.rknn` | 38,577,408 | `006a17500567ed956fd52e116031b62c8c16e6e94fa2db5c6f857b0c4f8c7e1b` |
-| `models/mobilesam_decoder_rk3588_fp16.rknn` | 11,308,302 | `0c73903bbf5e4e5283903022537e8a6eaac878e11e8cdff78f82ef0e9b33dc49` |
-| `models/yolov5s.onnx` | 28,932,988 | `1adc5b06dfe402427af2657ce5cdd9098ef3c5b1e718c9ad1362247f6eb0102e` |
+| `models/mobilesam_encoder_rk3588_fp16_v1.rknn` | 38,577,408 | `006a17500567ed956fd52e116031b62c8c16e6e94fa2db5c6f857b0c4f8c7e1b` |
+| `models/mobilesam_decoder_rk3588_fp16_v1.rknn` | 11,308,302 | `0c73903bbf5e4e5283903022537e8a6eaac878e11e8cdff78f82ef0e9b33dc49` |
+| `models/yolov5s_v1.onnx` | 28,932,988 | `1adc5b06dfe402427af2657ce5cdd9098ef3c5b1e718c9ad1362247f6eb0102e` |
 
-`models/person_near_load.rknn`、`person_under_load.rknn`、`person_under_boom.rknn`为指向person_detection.rknn的符号链接；臂头person_near_load_boom.rknn为独立模型。Python目录旧person.rknn与当前根人员模型SHA不同，不能继续称内容相同。限位、人员、MobileSAM均已更换；卷扬SHA保持前轮身份。模型不会被根install自动安装，源码存在不等于部署成功。
+相对 7d47290，根 models/ 中的七份模型仅改名。新旧路径在 Git 树中指向相同的 blob，SHA-256 对照一致。旧 `person_near_load.rknn`、`person_under_load.rknn`、`person_under_boom.rknn` 三个符号链接已删除。三份人员 YAML 均直接引用 `person_detection_v1.rknn`，NearLoad 的独立臂头模型在模板中以注释给出，启用时填 `model.boom_path`。UnderLoad 模板引用两份 MobileSAM。Python 目录 `person.rknn` 的 SHA 与根人员模型不同。根 install 不复制模型。
 
-本轮可打印网络metadata中，4个根检测模型声明RK3588、编译器2.1.0+708089d1、输入[1,3,640,640]／输出[1,8400,6]，原始属性含rgb2bgr=true；网络张量还声明int8。新MobileSAM的encoder为[1,3,448,448]→[1,256,28,28]，decoder五输入依次为embedding、coords[1,2,2]、labels[1,2]、mask[1,1,112,112]、has_mask[1]，输出IoU[1,4]及masks[1,4,112,112]。这些静态张量声明不能替代SDK实际查询和数值验收。
+模型可打印元数据中，4个根检测模型声明RK3588、编译器2.1.0+708089d1、输入[1,3,640,640]／输出[1,8400,6]，原始属性含rgb2bgr=true；网络张量还声明int8。新MobileSAM的encoder为[1,3,448,448]→[1,256,28,28]，decoder五输入依次为embedding、coords[1,2,2]、labels[1,2]、mask[1,1,112,112]、has_mask[1]，输出IoU[1,4]及masks[1,4,112,112]。这些静态张量声明不能替代SDK实际查询和数值验收。
 
 可打印元数据仅是静态声明。RK3588目标、编译器版本、640检测输入／单类8400×6及448版MobileSAM张量等信息，不能证明真实runtime布局、RGB/BGR、RK3576兼容、训练数据、现场精度或性能。当前代码支持的张量契约见5.3与5.5.5，必须用真实SDK查询和独立标注验证。文件大小／形状相同也不证明权重相同。旧模型板测保留原SHA，不转用于上述新文件。
 
@@ -956,7 +955,7 @@ GUI要求参考图、测量图和内参尺寸一致；`person_detect.py` 的加�
 
 ```mermaid
 flowchart TD
-    CFG["主控读取配置，填业务Config"] --> INIT["Detector.initialize"]
+    CFG["主控读取配置，填业务Config"] --> INIT["检测器 initialize()"]
     INIT --> READY{"已经初始化？"}
     READY -- 是 --> KEEP["返回0，保留原配置"]
     READY -- 否 --> CHECK["执行本模块的配置／能力检查"]
@@ -983,11 +982,11 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    I["主控调用detect：ImageData＋所需工况"] --> V{"已初始化且本路图像合法？"}
+    I["主控调用detect：ImageData＋所需工况"] --> V{"通过本模块的前置检查？"}
     V -- 否 --> ERR["返回模块错误码；人员／限位可能保留旧值；冰雪清结果和连续计数"]
     V -- 是 --> GATE{"角度／周期／冰雪工况允许推理？"}
     GATE -- 否 --> SKIP["返回0；人员为空结果，限位可跳过或结窗<br/>冰雪作业跳帧清结果、保留相机号"]
-    GATE -- 是 --> RGB["借用RGB／灰度扩展为RGB"]
+    GATE -- 是 --> RGB["按模块检查执行路并组帧"]
     RGB --> PRE["evs_core：缩放、letterbox，保存逆映射参数"]
     PRE --> ROWS["三组业务：inferDetectionRows，严格单类YOLOX收行"]
     ROWS --> DEC["YoloXDecoder：行转Target；人员取≥0.05并逐路NMS"]
@@ -1004,7 +1003,7 @@ flowchart TD
     S -. "推理／计量错误" .-> ERR
 ```
 
-图为共性流程；人员周期检查先于逐路图像校验，限位先校验图像再执行角度／周期门控，冰雪不做周期门控，但图像校验后以is_working==1跳过。人员的空data路会跳过，所有路均空才拒绝；非空路非法或推理失败时整次返回错误。6139472历史三组业务错误均可能残留公开结果；当前7d47290冰雪错误会清结果和三帧计数，并要求连续3个有效超标推理帧才报警。人员／限位当前错误状态见4.4。客户框为原图像素左上点＋宽高，内部 `Target` 为归一化中心＋宽高。
+图为共性流程；人员先检查初始化、路数和至少一路非空数据，再取低 32 位时间戳做周期门控，执行路的图像格式及尺寸校验在门控之后。UnderLoad 的异步 on_frame 在人员引擎调用之前。限位先校验图像再执行角度／周期门控，冰雪不做周期门控，但图像校验后以is_working==1跳过。人员的空data路会跳过，所有路均空才拒绝；非空路非法或推理失败时整次返回错误。6139472历史三组业务错误均可能残留公开结果；6aaf99e 的冰雪 detect 返回非零时清结果及三帧计数，并要求连续3个有效超标推理帧才报警。人员／限位当前错误状态见4.4。客户框为原图像素左上点＋宽高，内部 `Target` 为归一化中心＋宽高。
 
 <a id="73-人员多路与告警链路"></a>
 <a id="sub-7-4"></a>
@@ -1028,7 +1027,7 @@ flowchart TD
     MORE -- 是 --> NEXT
     MORE -- 否 --> MERGE["默认逐路输出；编译开关可启用地面点合并"]
     MERGE --> POLAR["减任务参考点 → distance_m／angle_deg"]
-    POLAR --> POLICY["未知只记录；作业区内连续3次 → WARN"]
+    POLAR --> POLICY["未知只记录；作业区内命中累计达3次 → WARN"]
     POLICY --> OUT["展示／影子列表、平行相机数组、结果与告警"]
 ```
 
@@ -1065,7 +1064,7 @@ flowchart TD
 <a id="75-冰雪候选与计量分流"></a>
 <a id="sub-7-6"></a>
 
-### 7.6 冰雪候选与计量分流（7d47290）
+### 7.6 冰雪候选与计量分流（6aaf99e）
 
 ```mermaid
 flowchart TD
@@ -1104,7 +1103,7 @@ detect总时间：图像检查＋预处理＋backend计时＋业务判定＋日�
 
 #### 7.8.1 场景一：主机stub最小人员调用
 
-把以下程序保存为宿主工程的 `main.cpp`。模型路径从命令行传入，库由8.8的CMake链接。该调用已用默认安装头／库和stub验证，输出成功空结果；真实人员模型适配见7.8.2。
+把以下程序保存为宿主工程的 `main.cpp`。模型路径从命令行传入，库由8.8的CMake链接。该调用已用本版构建树包、安装 SDK 与 stub 验证，输出成功空结果；真实人员模型适配见7.8.2。
 
 ```cpp
 #include <cstdint>
@@ -1120,7 +1119,7 @@ int main(int argc, char** argv) {
     }
     evs::person::PersonNearLoadConfig config;
     config.model_config.Model_path = argv[1];
-    evs::person::NearLoadDetector detector;
+    evs::person::PersonNearLoadDetector detector;
     const auto init_status = detector.initialize(config);
     if (init_status != 0) {
         std::cerr << "initialize=0x" << std::hex << init_status << '\n';
@@ -1128,13 +1127,13 @@ int main(int argc, char** argv) {
     }
 
     std::vector<uint8_t> pixels(64 * 64 * 3, 128);
-    evs::ImageData image;
+    evs::person::ImageData image;
     image.data = pixels.data();
     image.width = 64;
     image.height = 64;
     image.channels = 3;
     image.timestamp_ms = 1000;
-    evs::ImageData absent;
+    evs::person::ImageData absent;
     evs::person::WorkingCondition condition;
     condition.context_valid = true;
     condition.is_working = 1;
@@ -1197,7 +1196,7 @@ config.calibration_config.boom_zoom_calibrations = {
 
 开启OpenCV并验证真实runtime；以 `WinchSnowConfig` 绑定一个0～254相机号，一实例一路，主副卷扬各建实例。改用 `detect(image,condition,result)`；图像合法且is_working恰为1时成功跳帧，0时检测。宿主负责可靠工况、重试及告警锁存；成功无告警也可能只是跳帧，不能当作已完成冰雪检查。
 
-按7d47290，公开比例是有效对象最大值，前两帧达到阈值仍未确认告警；配置模型input_bgr时仍给API传RGB24。`snow_detections` 用于观察卷扬候选。若现场必须逐卷扬显示比例／有效性，目前公开接口信息不足，需要补充契约后实现。
+按 6aaf99e，公开比例是有效对象最大值，前两帧达到阈值仍未确认告警；配置模型input_bgr时仍给API传RGB24。`snow_detections` 用于观察卷扬候选。若现场必须逐卷扬显示比例／有效性，目前公开接口信息不足，需要补充契约后实现。
 
 <a id="115-场景五现场标定和离线误差对照"></a>
 <a id="sub-7-8-5"></a>
@@ -1232,7 +1231,7 @@ C++可通过CalibrationConfig显式加载导出的four_point_ground JSON；各�
 
 根CMake在project()加载工具链后设置C++17；b88b8bd曾用指定C++11的工具链验证最终仍生成C++17命令，本轮相关逻辑保留，未重复该探针。
 
-core为1.0.0.0／SONAME1；person为1.2.0.0／SONAME1；height为3.0.0.0／SONAME3；snow为2.0.0.0／SONAME2。四份版本头由 `cmake/version.h.in` 生成到build并安装。**当前工况类型拆分改变detect符号，人员配置／结果扩展、core::load新增参数也改变ABI；core／person版本未相应升级，限位／冰雪已提升主版本**；人员、限位和冰雪宿主都须同步头库重编，不能仅替换某组业务库。
+版本和 SONAME 对应为 core 1.0.0.0（1）、person 2.0.0.0（2）、height 4.0.0.0（4）、snow 3.0.0.0（3）。四份版本头由 `cmake/version.h.in` 生成并安装。业务 ABI 变化见 9.1。
 
 完整安装SDK和构建树均支持 `find_package(edgevision CONFIG REQUIRED)`，导出core与三个业务目标，stub配置另导出rknnrt；`edgevision::alog` 已删除。按模块tar包刻意不包含全仓CMake包，应手工指定include／lib，或使用完整SDK。导出头路径仍硬写include，自定义 `CMAKE_INSTALL_INCLUDEDIR` 可能失配；构建树包有源码／build绝对路径，不能按安装SDK迁移。[安装与导出](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:168)
 
@@ -1250,7 +1249,7 @@ core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中�
 
 | 选项／变量 | 现行语义 |
 | --- | --- |
-| `BUILD_TESTING` | CTest提供，默认ON；无OpenCV为5项，OpenCV为6个C++程序；启用示例另加冰雪CLI，共7项；OFF不创建测试 |
+| `BUILD_TESTING` | 默认 ON，注册无 OpenCV 的 5 个或 OpenCV 的 6 个 C++ 测试。冰雪 CLI 另需启用示例、非交叉编译、存在 `rknnrt` 桩 target 且找到 Python3 解释器，本次该组合共 7 项。OFF 跳过测试注册 |
 | `EVS_WITH_OPENCV` | 默认OFF；ON启用冰雪计量、限位穿孔、人员地面标定及载荷足迹轮廓／几何链路 |
 | `EVS_EXPORT_LOAD_AREA_MASK` | 默认ON；控制将载荷分割掩膜复制到公开结果，不改变结果类型定义 |
 | 日志构建 | 固定PIC静态归档内嵌core；EVS_ALOG_STATIC已删除，旧-D参数不再控制配置 |
@@ -1259,7 +1258,7 @@ core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中�
 | `RKNN_API_INCLUDE_DIR` | 真实SDK头目录 |
 | `OpenCV_DIR` | 含OpenCVConfig.cmake的配置目录；显式-D优先于同名环境变量，库与示例应选同一套 |
 | `EVS_OPENCV_DIR`／`EVS_OPENCV454_DIR` | 前者为build.sh的配置目录别名；后者由脚本／示例尝试展开安装前缀，直接配置业务模块时不保证相同展开行为 |
-| `EVS_OPENCV_INCLUDE/CORE/IMGPROC` | 三个**环境变量**同时给出时替代find_package |
+| `EVS_OPENCV_INCLUDE/CORE/IMGPROC` | 限位或冰雪业务库启用 OpenCV 时，三个环境变量同时定义可代替该库的 `find_package`。人员库和示例按各自 CMake 查找 OpenCV |
 | `EVS_BUILD_EXAMPLES` | 默认OFF；ON同时纳入6个限位、3个人员及1个冰雪示例，需OpenCV图像读写依赖 |
 | `EVS_PERSON_MERGE_MULTI_CAMERA` | 默认OFF；开启人员跨路地面点分组融合 |
 | `EVS_HEIGHT_LIMIT_RESULT_BUFFER` | 默认ON；缓存明确安装判定，关闭则用末次观察 |
@@ -1277,7 +1276,52 @@ core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中�
 
 ### 8.3 固定提交的构建验证
 
-**2026-11-17当前7d47290实测**：GNU C++13.3.0、CMake3.28.3、OpenCV4.6.0；固定Git对象导出至`/tmp/edgevision_audit_7d47290`，采用vendored／隔离脚本runtime。默认Release全量构建及CTest **5/5**；OpenCV＋10示例全量构建成功，CTest **6/7**。唯一失败`test_load_area`的305、307、312、341、358、359行，共六断言；其余types、snow、height、person、person_calibration、snow_example通过。不得记成当前全绿，也不将此失败自动解释为真实模型故障。
+本轮使用 GNU C++ 13.3.0、CMake 3.28.3、OpenCV 4.6.0。固定提交在独立目录构建，两套配置的结果如下。
+
+| 执行项 | 实测 |
+| --- | --- |
+| 默认 Release，无 OpenCV | 全量构建成功，CTest **5/5** |
+| Release，OpenCV 及全部示例 | 全量构建成功，共 10 个示例。CTest **6/7**，唯一失败为 `test_load_area` |
+| 冰雪完整示例回归 | **11/11**，无跳过。7 项运行检查和 4 项构建／资源检查 |
+| 安装和 ABI | 完整 SDK 安装、3 个 x86_64 模块 tar 包生成成功。检查 ELF SONAME 和五个现行检测类的导出签名。各模块包只含对应业务头／库和核心组件，包名沿用根版本 1.0.0.0 |
+| 外部最小人员宿主 | 抽取 7.8.1 与 8.8 的代码，仅链接业务目标。构建树包、已安装 SDK 及搬迁到含空格路径的 SDK 均编译运行，输出 `status=0 display=0 shadow=0 alert=0 camera=0xffffffff` |
+| 业务交叉构建 | RK3576 SDK 配套真实 RKNN 开发头和运行库，三个脚本编译 10 个 aarch64 示例。ELF 和暂存目录核对确认限位、人员缺 compat 文件。产物与模型身份见 6.2 |
+| 业务模块独立重建 | 三组独立 CMake 仅使用已装 SDK 时均因缺少 `alg/alog.h` 编译失败。冰雪追加源码树的日志头路径后成功，详见 8.8 |
+| 竖屏标定 | 主机原生配置缺 Qt5。用本地 RK3576 Buildroot SDK（Qt 5.15.11、OpenCV 4.9.0、GStreamer 1.22.9）执行脚本交叉编译，产出两个 aarch64 ELF（主程序与 `dc_tests`）。未运行这两个目标程序 |
+
+组合配置设置 `EVS_WITH_OPENCV=ON`、`EVS_PERSON_MERGE_MULTI_CAMERA=ON`、`EVS_EXPORT_LOAD_AREA_MASK=OFF`、`EVS_HEIGHT_LIMIT_RESULT_BUFFER=OFF`、`EVS_BUILD_EXAMPLES=OFF`。全量构建成功，CTest **5/6**，同一 `test_load_area` 的六条断言仍失败。这是组合配置结果，真实人员融合、载荷或限位性能未实测。[组合配置 CTest](/tmp/edgevision_6aaf99e_audit.LLQHtU/variant-ctest.log)
+
+原 `test_load_area` 的失败行是 305、307、312、341、358、359。独立测试副本重用本版编译对象，打印出臂况用例 base、raised、luffed 均为 `area_too_small`，面积约 0.01404 m²，配置默认下限为 0.2 m²。仅将该测试副本的面积下限设为 0，结果为 `ok`、退出 0。当前原版 CTest 结果仍是 6/7。[默认 CTest](/tmp/edgevision_6aaf99e_audit.LLQHtU/default-ctest.log)、[OpenCV CTest](/tmp/edgevision_6aaf99e_audit.LLQHtU/opencv-ctest.log)、[载荷诊断](/tmp/edgevision_6aaf99e_audit.LLQHtU/load-area-probe/diagnostic.log)、[单变量结果](/tmp/edgevision_6aaf99e_audit.LLQHtU/load-area-probe/min-zero.log)
+
+主机库和示例使用 vendored 或隔离脚本 RKNN stub。测试覆盖相交框分别计量、三帧时序、配置覆盖和重新构建时的资源更新。有真实模型内容的文件也未在真实 SDK 上执行。[示例完整回归](/tmp/edgevision_6aaf99e_audit.LLQHtU/demo-full.log)、[外部宿主](/tmp/edgevision_6aaf99e_audit.LLQHtU/document-host.log)、[交叉构建](/tmp/edgevision_6aaf99e_audit.LLQHtU/portrait-aarch64.log)
+
+```bash
+EVS_AUDIT_ROOT="$(mktemp -d /tmp/edgevision-audit.XXXXXX)"
+EVS_SRC="$EVS_AUDIT_ROOT/src"
+EVS_WORK="$EVS_AUDIT_ROOT/build"
+mkdir -p "$EVS_SRC"
+git -C /home/tronlong/lyp/code/edgevision archive 6aaf99e2e323e825e7f949d93e2a8d4a40d5080d | tar -x -C "$EVS_SRC"
+
+cmake -S "$EVS_SRC" -B "${EVS_WORK}_default" -DCMAKE_BUILD_TYPE=Release
+cmake --build "${EVS_WORK}_default" -j4
+ctest --test-dir "${EVS_WORK}_default" --output-on-failure
+
+cmake -S "$EVS_SRC" -B "${EVS_WORK}_opencv" -DCMAKE_BUILD_TYPE=Release \
+  -DEVS_WITH_OPENCV=ON -DEVS_BUILD_EXAMPLES=ON
+cmake --build "${EVS_WORK}_opencv" -j4
+ctest --test-dir "${EVS_WORK}_opencv" --output-on-failure
+# 上一条含 test_load_area 失败，在 shell 中继续执行以下命令。
+python3 "$EVS_SRC/examples/winch_snow/tests/test_demo.py" \
+  --demo "${EVS_WORK}_opencv/examples/winch_snow/winch_snow_basic" \
+  --source "$EVS_SRC" --package-dir "${EVS_WORK}_opencv/cmake" \
+  --temporal-runtime "${EVS_WORK}_opencv/tests/winch_runtime/Release" --build-checks -v
+cmake --install "${EVS_WORK}_opencv" --prefix "${EVS_WORK}_sdk"
+cmake --build "${EVS_WORK}_opencv" --target package-modules -j4
+```
+
+竖屏工具用本地 SDK 复现时，将 `TOOLCHAIN_ENV` 指向 SDK 的 `environment-setup`，设置独立 `BUILD_DIR` 后执行 `bash "$EVS_SRC/tools/distance_calibration_demo_portrait/build.sh"`。SDK 自带工具链文件按脚本规则从 `SDK_PATH` 解析。
+
+**历史主机验证（7d47290，2026-11-17）**：GNU C++13.3.0、CMake3.28.3、OpenCV4.6.0；固定Git对象导出至`/tmp/edgevision_audit_7d47290`，采用vendored／隔离脚本runtime。默认Release全量构建及CTest **5/5**；OpenCV＋10示例全量构建成功，CTest **6/7**。唯一失败`test_load_area`的305、307、312、341、358、359行，共六断言；其余types、snow、height、person、person_calibration、snow_example通过。不得记成当前全绿，也不将此失败自动解释为真实模型故障。
 
 ```bash
 mkdir -p /tmp/edgevision_audit_7d47290
@@ -1293,9 +1337,9 @@ python3 /tmp/edgevision_audit_7d47290/examples/winch_snow/tests/test_demo.py --d
 
 冰雪示例完整补充回归 **9/9、无跳过**，覆盖资源更新、自定义构建目录／模型替换、YAML颜色和15帧序列等；build.sh以主机工具链及stub SDK模拟。后端独立数值探针通过：有限越界概率钳值、tw/th=±1000钳到[-20,20]、非有限拒绝、flat6分数钳值及显式80类形状接受；不是实际RKNN执行。Qt标定工具独立配置在find_package(Qt5)失败，缺Qt5Config.cmake，未编译或运行dc_tests。clang-format未找到，未执行格式检查；真实SDK、NPU、相机、现场精度、持续性能、交叉部署及ABI混用未验证。
 
-**载荷失败定向诊断**：复用当前生产对象，单独编译/tmp测试副本打印reason／area；原fixture的base、raised、luffed均为area_too_small，面积0.0140422500m²，原六断言失败。仅在该fixture设置min_area_m2=0后全部ok、退出0。80×80掩膜外轮廓跨度79、单应.01m/px，基础面积.6241m²，再按h17m／Cz20m缩放得到.01404225m²，小于默认.2。证实fixture与面积下限冲突，不证明生产修复或真实几何精度。原源码、快照与生产对象均未改；临时脚本`/tmp/ev_fixture_probe.py`，日志`/tmp/ev_person_fixture_probe/{diagnostic,fixture_min0}.log`。
+**7d47290 载荷失败定向诊断**：复用 7d47290 的生产对象，单独编译/tmp测试副本打印reason／area；原fixture的base、raised、luffed均为area_too_small，面积0.0140422500m²，原六断言失败。仅在该fixture设置min_area_m2=0后全部ok、退出0。80×80掩膜外轮廓跨度79、单应.01m/px，基础面积.6241m²，再按h17m／Cz20m缩放得到.01404225m²，小于默认.2。证实fixture与面积下限冲突，不证明生产修复或真实几何精度。原源码、快照与生产对象均未改；临时脚本`/tmp/ev_fixture_probe.py`，日志`/tmp/ev_person_fixture_probe/{diagnostic,fixture_min0}.log`。
 
-**安装与外部宿主**：本轮OpenCV完整SDK安装及package-modules三个tar包生成成功；包名仍采用根版本1.0.0.0，内部业务SONAME按各模块版本。抽取7.8.1当前代码，用安装SDK的find_package编译／运行，输出`status=0 display=0 shadow=0 alert=0 camera=0xffffffff`；只证明stub接入链路。未重跑SDK搬迁或真实SDK打包。
+**7d47290 安装与外部宿主**：OpenCV完整SDK安装及package-modules三个tar包生成成功；包名采用根版本1.0.0.0，内部业务SONAME按各模块版本。抽取当时 7.8.1 的代码，用安装SDK的find_package编译／运行，输出`status=0 display=0 shadow=0 alert=0 camera=0xffffffff`；只证明stub接入链路。未重跑SDK搬迁或真实SDK打包。
 
 **仓库测试覆盖缺口**：tests中未直接覆盖segment_auto、异步刷新／取消／过期或独立臂头模型。本次第二轮补充独立主机探针，范围见下；这些探针未加入仓库CTest，不把其它CTest通过项当作这些新增路径的证据。
 
@@ -1459,7 +1503,7 @@ cmake --build "${EVS_WORK}_default" --target package-modules -j4
 
 #### 8.3.5 历史：示例编译与独立构建历史
 
-0836b37根工程启用EVS_BUILD_EXAMPLES后，6个限位与3个人员入口均编译通过；6367d2c额外构建winch_snow_basic，该提交共10个，新增CLI测试通过；6139472仅9个且无该CLI测试；补充BuildTests已执行冰雪独立构建，两类旧示例独立构建未重跑。两份build.sh删除EVS_ALOG_STATIC传参的语法验证属于19cfba8记录，本轮脚本调整模型来源，未重跑真实交叉脚本。
+0836b37根工程启用EVS_BUILD_EXAMPLES后，6个限位与3个人员入口均编译通过；6367d2c额外构建winch_snow_basic，该提交共10个，新增CLI测试通过；6139472仅9个且无该CLI测试；补充BuildTests已执行冰雪独立构建，两类旧示例在该历史轮次未重跑独立构建。两份 build.sh 删除 EVS_ALOG_STATIC 传参的语法验证属于 19cfba8 记录。6aaf99e 的独立示例交叉构建见 6.2。
 
 **b88b8bd历史记录**：根工程9个stub入口运行均返回0，两类独立示例构建通过，代表入口RUNPATH为$ORIGIN；限位角度／周期／计数／静止打印PASS，batch及人员生成标注结果。该记录不替代当前板端部署，已知脚本缺口见6.2。
 
@@ -1472,7 +1516,7 @@ cmake -S "$EVS_SRC/examples/height_limit" \
 cmake --build "${EVS_WORK}_height_examples" -j4
 ```
 
-此独立命令为复现入口，本轮未执行。
+此命令保留为历史主机复现入口。6aaf99e 实际运行的 SDK 交叉脚本见 6.2。
 
 <a id="sub-8-3-6"></a>
 
@@ -1494,7 +1538,7 @@ cmake --build "${EVS_WORK}_height_examples" -j4
 | e60d3be限位零阈值 | stub、0.5阈值最终Missing/WARN，0阈值8400框、Unknown/NONE；Missing现名NotInstalled，零分保留问题仍在 |
 | e60d3be NV12 | 2×2输入[100,100,100,100,255,128]首像素evs=255,0,255，OpenCV=98,48,255；当前转色公式未修复 |
 
-表中历史探针保留原提交；所有定向探针均不计入当前CTest。本次未修改仓库测试或业务源码，仍无真实模型、有对象HSV及板端性能结果。
+表中历史探针保留原提交；所有定向探针均不计入当前CTest。本次未修改仓库测试或业务源码，该历史轮次未进行真实模型、板端有对象 HSV 或性能测试。现版合成正分及 HSV 测试见 8.3。
 
 <a id="sub-8-4"></a>
 
@@ -1512,7 +1556,7 @@ PYTHONDONTWRITEBYTECODE=1 xvfb-run -a python3 -m unittest -v \
 
 覆盖几何、读写、隐藏Tk窗口和模拟相机生命周期；不包含顶层 `person_detect.py` 自己复制的CPU解码／定位代码。
 
-`e60d3be` 复核时重新尝试因环境缺Tk，四个模块导入失败，未进入74项测试；该依赖错误不作为业务回归失败。16个Python文件均通过AST语法解析。真实相机／RKNN、Windows包和现场精度仍未验证。
+`e60d3be` 复核时重新尝试因环境缺Tk，四个模块导入失败，未进入74项测试；该依赖错误不作为业务回归失败。本次以 6aaf99e 提交快照重新执行 16 个 Python 文件的 AST 解析，全部通过。本机标准 Python 缺 cv2、NumPy 和 Tk，未进入动态测试。真实相机／RKNN、Windows 包和现场精度未执行验证。[快照校验与 AST 命令](/tmp/edgevision_6aaf99e_audit.LLQHtU/verify-snapshot.py)
 
 <a id="sub-8-5"></a>
 
@@ -1520,7 +1564,7 @@ PYTHONDONTWRITEBYTECODE=1 xvfb-run -a python3 -m unittest -v \
 
 仓库工具链读取 `EVS_CC/EVS_CXX`，默认PATH上的aarch64 GNU编译器；`EVS_SYSROOT`只设置 `CMAKE_FIND_ROOT_PATH`，**没有设置 `CMAKE_SYSROOT`**。编译器自身sysroot与显式选项仍须核对，不能认为设置这个变量就配置好了编译和链接的全部系统头／库。[工具链](/home/tronlong/lyp/code/edgevision/cmake/aarch64-linux-gnu.toolchain.cmake:14)
 
-下面是源码支持的配置方式，**本次未执行交叉验证**：
+下面是仓库发行版风格工具链的配置入口。本次实际交叉构建使用本地 RK3576 Buildroot SDK 自带工具链，覆盖三个业务示例和独立竖屏工具，业务脚本证据见 6.2：
 
 ```bash
 export EVS_CC=/path/to/aarch64-linux-gnu-gcc
@@ -1536,7 +1580,7 @@ cmake --build "$EVS_WORK/build/aarch64" \
   --target person_detection height_limit winch_snow -j4
 ```
 
-上述命令未开OpenCV，snow不能成功初始化，人员也不能加载标定。正式计量／定位需开启OpenCV并提供含calib3d的目标库；主机构建及测试范围见8.3.3。每次换工具链使用新build目录；检查产物架构、runtime／SDK版本、glibc与OpenCV ABI、模型适配、库搜索路径及宿主重编。不能复制x86 stub到板端代替真实runtime。
+上述命令未开OpenCV，snow不能成功初始化，人员也不能加载标定。正式计量／定位需开启OpenCV并提供含calib3d的目标库；主机构建及测试范围见 8.3。每次换工具链使用新build目录；检查产物架构、runtime／SDK版本、glibc与OpenCV ABI、模型适配、库搜索路径及宿主重编。不能复制x86 stub到板端代替真实runtime。
 
 <a id="sub-8-6"></a>
 
@@ -1559,19 +1603,21 @@ CI约定使用带 `edgevision` 标签的shell runner。机器须预装cmake、C+
 - release通过artifact取得前序模块包；打包架构来自CMAKE_SYSTEM_PROCESSOR，上传阶段按uname -m找包，异构runner或交叉配置可能不一致。[GitLab产物传递规则](https://docs.gitlab.com/ci/jobs/job_artifacts/)
 - 包上传用 `CI_JOB_TOKEN`，创建Release用 `GITLAB_RELEASE_TOKEN`。HTTP错误使curl失败；若第二步失败，包可能已上传，脚本不回滚。[发布请求](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:81)
 
-**Release链接文件名已修复**：7d47290的上传名和Release JSON统一为edgevision_<模块>_<版本>_<架构>.tar.gz；6139472的连字符偏差不再是当前缺陷。仅源码确认，未向GitLab发请求。
+**6aaf99e 离线复核。** 从当前 YAML 提取三个 job 的 Shell 脚本，`bash -n` 全部通过。替换 curl 为本地记录程序，用当前构建的三个 x86_64 模块包对照。v1.0.0.1 在上传前被拒绝，v1.0.0.0 生成三次上传参数和一次 Release POST，三个文件名与 Release 下载 URL 一致。服务器 runner 调度、权限与实际发布未执行。[离线复核日志](/tmp/edgevision_6aaf99e_audit.LLQHtU/ci-offline-audit.log)
 
 **历史验证范围（807fd77）：** 本地YAML解析和三个job的Shell语法检查通过；以替代curl模拟发布，正确tag能生成压缩包及合法Release JSON，错误tag被拒绝。实际runner、服务端lint、权限、上传和Release均未验收。
 
-风格检查覆盖modules、examples的C++／头、alog、include/src/tests，未覆盖Python、示例compat.c及stub头。CI未启用OpenCV和示例，不能覆盖载荷完整几何／SAM、冰雪计量、示例兼容部署或真实有目标业务；本次OpenCV七项中test_load_area失败，详见8.3；本机缺clang-format，未执行格式检查。[扫描范围](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:261)
+根 `check-format` 按文件模式扫描 `modules`、`examples`、`include`、`src`、`tests` 及部分第三方 C/C++ 文件。模式不含 `tools/`、`*.hpp`、Python、示例 `compat.c` 和 RKNN stub 头。CI 默认配置未启用 OpenCV 和示例。本机未找到 clang-format，未执行格式检查。[扫描范围](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:261)
 
 <a id="sub-8-7"></a>
 
 ### 8.7 历史测试与板端记录的使用限制
 
-旧基线 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为当前 `7d47290` 的实测保证。
+旧基线 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为当前 `6aaf99e` 的实测保证。
 
 d24c481的OpenCV全量构建曾在CalibrationSet测试链接处失败，原4项子集3通过、冰雪失败；随后a0aa869已修复测试装配并将标定纳入CTest；b88b8bd时仍有的冰雪候选断言现也已修复。该旧失败不再作为现存构建阻断。
+
+本地交付归档 `edgevision-winch_snow-20261117.zip` 内的源码仍声明旧 `evs::winch_snow::Detector`，其示例内含 `libwinch_snow.so.2.0.0.0` 和 `models/winch_model.rknn`。本版 SDK 和示例使用新类、SONAME 3 与 `winch_model_v1.rknn`。该归档作为历史交付件使用。[2026-11-17 交付归档](../releases/edgevision-winch_snow-20261117.zip)
 
 本报告保留历史基线和变更对照以解释迁移；旧截图、Base64架构图、过时命令及逐次历史结果不再置于现行实现正文。旧SDK和 `archives/` 可用于历史追溯，不能作为本提交二进制。若需重用旧结论，必须同时复核提交、模型SHA、设备、runtime、预处理与宿主版本。
 
@@ -1580,25 +1626,25 @@ d24c481的OpenCV全量构建曾在CalibrationSet测试链接处失败，原4项�
 
 ### 8.8 业务共享库的链接与部署
 
-旧版的“插件库”现为三个直接链接的业务共享库。宿主包含客户头、链接所需业务库、创建Detector并调用接口；当前无注册入口、插件目录扫描或 `dlopen` 加载流程。
+旧版的“插件库”现为三个直接链接的业务共享库。宿主包含客户头、链接所需业务库、创建检测器并调用接口；当前无注册入口、插件目录扫描或 `dlopen` 加载流程。
 
 | 接入功能 | 包含的客户头 | 业务链接目标／库 | 创建的对象 |
 | --- | --- | --- | --- |
-| 人员三功能 | `alg/person_detection.h` | `person_detection` / `libperson_detection.so` | `evs::person::NearLoadDetector`、`UnderLoadDetector`、`UnderBoomDetector` |
-| 高度限位 | `alg/height_limit.h` | `height_limit` / `libheight_limit.so` | `evs::height_limit::Detector` |
-| 卷扬冰雪 | `alg/winch_snow.h` | `winch_snow` / `libwinch_snow.so` | `evs::winch_snow::Detector` |
+| 人员三功能 | `alg/person_detection.h` | `person_detection` / `libperson_detection.so` | `evs::person::PersonNearLoadDetector`、`PersonUnderLoadDetector`、`PersonUnderBoomDetector` |
+| 高度限位 | `alg/height_limit.h` | `height_limit` / `libheight_limit.so` | `evs::height_limit::HeightLimitDetector` |
+| 卷扬冰雪 | `alg/winch_snow.h` | `winch_snow` / `libwinch_snow.so` | `evs::winch_snow::WinchSnowDetector` |
 
 各检测器使用自己的Config和Result；下面类型名沿用上表对应命名空间，`condition`为相应模块的`WorkingCondition`：
 
 | 检测器 | 初始化配置 | 结果类型 | 检测调用 |
 | --- | --- | --- | --- |
-| `NearLoadDetector` | `PersonNearLoadConfig` | `PersonNearLoadResult` | `detect(boom, left, right, condition, result)` |
-| `UnderLoadDetector` | `PersonUnderLoadConfig` | `PersonUnderLoadResult` | `detect(boom, left, right, condition, result)` |
-| `UnderBoomDetector` | `PersonUnderBoomConfig` | `PersonUnderBoomResult` | `detect(left, right, condition, result)` |
-| 限位 `Detector` | `LimitStatusConfig` | `LimitStatusResult` | `detect(image, condition, result)` |
-| 冰雪 `Detector` | `WinchSnowConfig` | `WinchSnowResult` | `detect(image, condition, result)` |
+| `PersonNearLoadDetector` | `PersonNearLoadConfig` | `PersonNearLoadResult` | `detect(boom, left, right, condition, result)` |
+| `PersonUnderLoadDetector` | `PersonUnderLoadConfig` | `PersonUnderLoadResult` | `detect(boom, left, right, condition, result)` |
+| `PersonUnderBoomDetector` | `PersonUnderBoomConfig` | `PersonUnderBoomResult` | `detect(left, right, condition, result)` |
+| `HeightLimitDetector` | `LimitStatusConfig` | `LimitStatusResult` | `detect(image, condition, result)` |
+| `WinchSnowDetector` | `WinchSnowConfig` | `WinchSnowResult` | `detect(image, condition, result)` |
 
-公共依赖为core（内嵌日志），真实推理另需同架构 `librknnrt.so`。冰雪计量、限位穿孔及人员标定均需启用OpenCV；人员另需calib3d、imgcodecs。本次产品库编译成功，OpenCV七项测试六项通过；载荷测试失败原因见8.3，8.3.3是历史记录。
+公共依赖为core（内嵌日志），真实推理另需同架构 `librknnrt.so`。冰雪计量、限位穿孔及人员标定均需启用OpenCV；人员另需calib3d、imgcodecs。本次产品库编译成功，OpenCV 七项测试六项通过，载荷测试失败原因见 8.3。
 
 **方式一：宿主与源码一起构建。** 宿主目录放置7.8.1的 `main.cpp` 和下面的 `CMakeLists.txt`，配置时传 `-DEDGEVISION_SOURCE_DIR="$EVS_SRC"`；OpenCV选项按第八章设置。
 
@@ -1610,7 +1656,7 @@ set(EDGEVISION_SOURCE_DIR "" CACHE PATH "EdgeVision source directory")
 add_subdirectory("${EDGEVISION_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/edgevision")
 add_executable(evs_host main.cpp)
 target_link_libraries(evs_host PRIVATE
-    edgevision::person_detection edgevision::evs_core)
+    edgevision::person_detection)
 ```
 
 **方式二：使用已安装SDK或构建树的CMake包。** 同一 `main.cpp` 对应的完整CMake如下：
@@ -1622,10 +1668,10 @@ set(CMAKE_CXX_STANDARD 17)
 find_package(edgevision CONFIG REQUIRED)
 add_executable(evs_host main.cpp)
 target_link_libraries(evs_host PRIVATE
-    edgevision::person_detection edgevision::evs_core)
+    edgevision::person_detection)
 ```
 
-将两个文件放入 `$EVS_WORK/host`，先完成默认构建和安装，再执行：
+将两个文件放入 `$EVS_WORK/host`，先按 8.3 完成构建和 SDK 安装，再执行：
 
 ```bash
 cmake -S "$EVS_WORK/host" -B "${EVS_WORK}_host" \
@@ -1637,11 +1683,15 @@ env LD_LIBRARY_PATH="${EVS_WORK}_sdk/lib" \
   "${EVS_WORK}_host/evs_host" "$EVS_WORK/example.stub.rknn"
 ```
 
-构建树方式将包位置改为 `-Dedgevision_DIR="${EVS_WORK}_default/cmake"`，无需先安装。需要限位或冰雪时替换／追加对应 `edgevision::height_limit`、`edgevision::winch_snow` 并使用各自接口；公共头由目标接口传递。**构建树接入必须保留显式core链接**：业务目标对core是PRIVATE依赖，单独链接业务目标不能传播其公共客户头所需的evs包含目录；安装后头被合并到同一include目录，可能掩盖这一问题。
+构建树方式可用 `-Dedgevision_DIR="${EVS_WORK}_default/cmake"`。根工程装配和根工程导出的业务目标以 PUBLIC 方式传递 `edgevision::evs_core`，上述 CMake 仅链接业务目标即可得到核心公共头及链接依赖。业务模块单独配置时走 find_path/find_library 分支，核心包含路径提供给构建目标，已定位的库作 PRIVATE 链接。按模块 tar 包使用 include/lib 手工接入。
+
+补查三组模块**从各自源码目录独立配置和编译**的 fallback。以已安装的完整 SDK 作 `CMAKE_PREFIX_PATH`，三个配置都找到 core，随后编译在 `#include "alg/alog.h"` 处失败。根工程的 build-interface 会传递该头路径，SDK 安装内容没有该客户日志头。给冰雪模块独立构建追加快照中的 `third_party/alog/include` 路径后，`libwinch_snow.so` 编译链接成功。外部宿主链接预编译模块的测试见 8.3。[冰雪 SDK-only](/tmp/edgevision_6aaf99e_audit.LLQHtU/winch_snow-standalone.log)、[限位 SDK-only](/tmp/edgevision_6aaf99e_audit.LLQHtU/height_limit-standalone.log)、[人员 SDK-only](/tmp/edgevision_6aaf99e_audit.LLQHtU/person_detection-standalone.log)、[冰雪补日志头](/tmp/edgevision_6aaf99e_audit.LLQHtU/winch-standalone-with-alog.log)
 
 `e60d3be` 核验时验证了两种接入方式、默认／静态日志SDK，并将默认SDK复制到新前缀重新查找包、编译和运行；均输出 `status=0 display=0 shadow=0 alert=0 camera=0xffffffff`。不再需要手工查找tool或额外指定stub构建目录；生成版本头也经安装包编译检查。
 
-**板端部署。** 保持下列目录关系，将实际so文件及对应SONAME符号链接一同交付（height为.so.3、snow为.so.2、person和core为.so.1）；真实SDK配置不自动安装RKNN运行库，模型也需单独交付。
+本次将安装 SDK 复制到含空格的新前缀，用文档中的宿主重新查找和构建。给出该 SDK 的 `LD_LIBRARY_PATH` 后运行成功。去掉该变量后，宿主报 `libevs_core.so.1` 加载失败并退出 127。该宿主的 RUNPATH 指向新前缀，但直接依赖仅有业务库，业务库自身没有 RUNPATH，故其 core 间接依赖需要运行环境提供搜索路径。[搬迁测试](/tmp/edgevision_6aaf99e_audit.LLQHtU/relocated-sdk.log)、[未配置库搜索路径](/tmp/edgevision_6aaf99e_audit.LLQHtU/relocated-without-ld-path.log)
+
+**板端部署。** 保持下列目录关系，将实际so文件及对应SONAME符号链接一同交付（height 为 .so.4、snow 为 .so.3、person 为 .so.2、core 为 .so.1）；真实SDK配置不自动安装RKNN运行库，模型也需单独交付。
 
 ```text
 deploy/
@@ -1654,7 +1704,7 @@ deploy/
 在 `deploy/` 下启动人员示例：
 
 ```bash
-env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person.rknn"
+env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person_detection_v1.rknn"
 ```
 
 宿主负责模型路径和YAML到Config的转换，库不自动读取模板。日志注册使用客户集成套件提供的alog.h并链接core，不再链接edgevision::alog或私有libalog.a。按模块tar包不含CMake包，手工链接人员库可使用 `-I<包>/include -L<包>/lib -lperson_detection -levs_core`，并配置运行库搜索路径；完整安装SDK可用前述find_package。设备上的库、头、模型与工具链须配套，主机stub不可部署为板端runtime。
@@ -1668,19 +1718,17 @@ env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person.rknn"
 
 ### 9.1 客户头、类型与ABI迁移
 
-客户包含alg/person_detection.h、alg/height_limit.h、alg/winch_snow.h；公共ImageData／像素框／模块号仍在alg_common.h，工况不再共享。84a301d删除evs::WorkingCondition，无兼容别名，三组detect各用本命名空间WorkingCondition，C++参数类型和符号均改变，旧调用须改源码并重编。
+三个业务公共头各自包含 `evs/types.h`。`783fed6` 删除 `alg/alg_common.h` 及其 core 安装条目。以 7d47290 为迁移起点，类名变化如下，原业务命名空间继续使用。
 
-| 当前类型／库 | 变化及升级要求 |
-| --- | --- |
-| person::WorkingCondition | 保留人员所需动作、臂况、倍率、绳高、实际吊重；删除旧focal_length、timestamp_us等无关字段 |
-| height_limit::WorkingCondition | 仅context_valid、boom_length、boom_angle；库3.0.0.0／SONAME3；ModelConfig新增input_bgr，AlgorithmConfig新增两个double阈值 |
-| winch_snow::WorkingCondition | 仅int is_working；库2.0.0.0／SONAME2；DetectConfig仅三个float，6b90a20已收回中间版本新增的HSV字段 |
-| person配置与结果 | NearLoad新增臂头独立ModelConfig；UnderLoad扩展自动／异步参数、候选／掩膜／面积／缓存状态；库仍1.2.0.0／SONAME1，不能视作旧ABI兼容 |
-| evs_core::RknnBackend::load | 新增第三参core_mask=-1，默认实参只便利源码调用，不保留原二参符号；core仍1.0.0.0／SONAME1 |
+| 业务 | 旧类 → 当前类 | 模块公共类型和常量 | 新 SONAME |
+| --- | --- | --- | --- |
+| 人员 | NearLoadDetector → PersonNearLoadDetector；UnderLoadDetector → PersonUnderLoadDetector；UnderBoomDetector → PersonUnderBoomDetector | `evs::person` 下的 `ImageData`、`DetectedObject`、`WorkingCondition`、`kAngleUnknown` 和三个人员模块号 | `libperson_detection.so.2` |
+| 限位 | Detector → HeightLimitDetector | `evs::height_limit` 下的 `ImageData`、`Detection`、`WorkingCondition`、`kModuleHeightLimit` | `libheight_limit.so.4` |
+| 冰雪 | Detector → WinchSnowDetector | `evs::winch_snow` 下的 `ImageData`、`Detection`、`WorkingCondition`、`kModuleWinchSnow` | `libwinch_snow.so.3` |
 
-PIMPL不隔离public结构布局、std::string/vector、标准库和C++名字修饰。须整套同步客户头、core、业务库及宿主；不能靠保留SONAME或旧符号可解析判断对象内存安全。当前未执行旧冻结头／二进制混用测试，也无C ABI算法包装。旧winch_ice/VisionTask库与现行winch_snow不兼容。
+三种图像类型字段一致，各自是独立的 C++ 类型。新类名和 `detect()` 参数类型均进入 C++ 符号，现行头未提供旧类或 `evs::ImageData` 的别名。宿主可共用像素缓冲，按各模块填写图像描述并重新编译链接。PIMPL 封装内部状态，公开的 `std::vector`、`std::string` 和对象布局仍要求相容的工具链与标准库。[人员头](/home/tronlong/lyp/code/edgevision/modules/person_detection/include/alg/person_detection.h:44)、[限位头](/home/tronlong/lyp/code/edgevision/modules/height_limit/include/alg/height_limit.h:40)、[冰雪头](/home/tronlong/lyp/code/edgevision/modules/winch_snow/include/alg/winch_snow.h:30)
 
-历史ImageData从uint32时间戳改int64、UnderLoad新增boom_image参数、6139472配置／结果扩大的结论仍是升级历史；旧sizeof数值只适用于原提交与工具链，不代表当前布局。实际吊重默认0仍关闭UnderLoad区域，宿主须赋真实吨数。
+工况拆分在 84a301d 生效，冰雪 HSV 字段在 6b90a20 收回，限位穿孔阈值在 50137d3 开放。core 的 `RknnBackend::load(..., int core_mask=-1)` 相对更早的双参版本已有符号变化。本次与直接上一版 7d47290 对比，core 的代码差异是 `types.h` 业务归属注释，库仍为 1.0.0.0（SONAME 1）。跨版本二进制混用和跨工具链布局未实测。
 
 <a id="sub-9-2"></a>
 
@@ -1688,7 +1736,7 @@ PIMPL不隔离public结构布局、std::string/vector、标准库和C++名字修
 
 | 类型 | 坐标／格式 | 宿主应注意 |
 | --- | --- | --- |
-| `ImageData` | 紧凑RGB24或8位灰度；uint32尺寸；int64_t timestamp_ms（毫秒） | 无stride、buffer length、相机号或颜色枚举；新布局须重编宿主 |
+| `ImageData` | 紧凑RGB24或8位灰度；uint32尺寸；int64_t timestamp_ms（毫秒） | 无 stride、缓冲长度、相机号或颜色枚举。类型按模块独立 |
 | 底层 `Frame` | RGB/BGR/NV12，字节stride，timestamp_us，camera_id | CPU必须有data；dma_fd不能替代它 |
 | 内部 `Target` | 归一化中心x/y与w/h | decoder阶段相对模型；逆映射后才相对原图 |
 | `Detection`／`DetectedObject` | 原图像素左上x/y＋width/height，uint32 | 不能再套中心坐标公式；不要重复乘图宽 |
@@ -1704,7 +1752,7 @@ PIMPL不隔离public结构布局、std::string/vector、标准库和C++名字修
 
 三组工况类型现独立，见9.1。person::WorkingCondition默认context_valid=true、zoom_ratio=0、steel_rope_height=0、actual_lifting=0；臂长／幅度／绳高用米、角度用度、吊重用吨，is_working及起升／伸缩标志决定作业。UnderLoad只有有限吊重≥1吨才启用区域；绳高有限且>0用于载荷高度。zoom_ratio选最近倍率，不是焦距。旧focal_length及工况timestamp_us已删除。
 
-height_limit只消费可信度与臂长／角；snow工况只有is_working，恰为1时跳过。图像／工况时间同步由宿主保证，库不检查时间差。公开ImageData.timestamp_ms为int64_t毫秒，但人员与限位内部周期仍截uint32_t；负时戳未拒绝、乘1000也无溢出检查，不能宣称完整64位持续计时。旧布局探针仅是原提交记录。
+height_limit只消费可信度与臂长／角；snow工况只有is_working，恰为1时跳过。图像／工况时间同步由宿主保证，库不检查时间差。公开ImageData.timestamp_ms为int64_t毫秒，但人员与限位内部周期仍截uint32_t；负时戳未拒绝，毫秒转微秒的乘法未检查溢出。用现行公开接口和默认 stub 验证周期 1 ms，三次时间戳依次为 UINT32_MAX、UINT32_MAX+1、UINT32_MAX+2。人员后两次送入非空但宽为 0 的图像，返回 0、0x00043003，说明首次回绕被周期门控跳过。限位的三帧 inferred 依次为 1、0、1。两个周期分支用 `(UINT32_MAX-base)+now` 少算 1 ms。限位静止超时同公式，经源码核对。[人员周期](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1428)、[限位周期及静止](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit.cpp:433)、[现行回绕实测](/tmp/edgevision_6aaf99e_audit.LLQHtU/timestamp-wrap-contract.log)
 
 异步UnderLoad还须区分当前输入与历史缓存：复制的臂头图像及工况由任务持有，公开load_area_cache_age_ms／load_area_cache_state说明状态；缓存不是当前帧重新分割结果。可用性条件及过期行为见5.5.5。
 
@@ -1722,7 +1770,7 @@ height_limit只消费可信度与臂长／角；snow工况只有is_working，恰
 | 卷扬冰雪结果 | 直接写配置单号，如`7==0x00000007` | 高字节不是0xFF；不可按通用打包解释 |
 | 冰雪错误调用（5d1766e） | 统一清为0xFFFFFFFF | 普通错误及捕获标准异常清结果；6139472历史可能残留，失败结果均不消费 |
 
-冰雪当前测试也断言camera==7，说明这不是报告中的进制显示问题。宿主应明确按模块处理并在外部保存路由信息；公共头引用pack的注释与实现不一致，应作为接口整改项。[冰雪赋值](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/winch_snow.cpp:273)、[人员结果发布](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1658)
+冰雪当前测试也断言camera==7，说明这不是报告中的进制显示问题。宿主应明确按模块处理并在外部保存路由信息；公共头引用pack的注释与实现不一致，应作为接口整改项。[冰雪赋值](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/winch_snow.cpp:273)、[人员结果发布](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1660)
 
 <a id="sub-9-5"></a>
 
@@ -1763,7 +1811,7 @@ height_limit只消费可信度与臂长／角；snow工况只有is_working，恰
 
 <a id="sub-9-6"></a>
 
-### 9.6 冰雪专用接口的数据契约（7d47290）
+### 9.6 冰雪专用接口的数据契约（6aaf99e）
 
 先检查返回码，再消费当前帧结果；普通错误及捕获标准异常清空结果与计数。公开结果无逐对象valid／ratio或掩码。
 
@@ -1776,7 +1824,7 @@ height_limit只消费可信度与臂长／角；snow工况只有is_working，恰
 | 部分有效、部分无效 | 成功MATCH | 有效对象最大值 | 同上；不代表所有对象可观测 |
 | NMS后超过两个对象 | 不再仅因数量报错 | 按有效对象汇总 | 同三帧规则 |
 | 未初始化、非法图像、推理／后处理失败及标准异常 | 非零；默认结果，相机0xFFFFFFFF、耗时0 | -1 | NONE，清计数 |
-| 无OpenCV初始化 | NotSupported，不能正常检测 | 不适用 | 不适用 |
+| 无 OpenCV 初始化 | 非法配置先返回 ConfigInvalid，配置合法则返回 NotSupported | 不适用 | 不适用 |
 
 阈值整体更新：任一实际变化清三帧计数，相同配置或非法更新保留；模型颜色、模型路径、尺寸、相机及私有像素规则不在updateConfig范围。工作面提取不稳定时对象无效，不回退整框比例。6139472历史契约差异见11.8，不能与本表混用。
 
@@ -1824,9 +1872,9 @@ static void host_log(int level, const char* tag, const char* file,
 
 ### 10.3 告警可用性与未知值
 
-算法库输出的是观测与判断，不负责执行联锁、保持报警、恢复策略或传感器故障处置。`ALERT_NONE` 可表示无对象、未知距离、未知姿态、计量无效、窗口未结束或冰雪作业跳帧，不能一律解释为确认安全。6139472历史三组业务错误均可能留旧结果；当前7d47290冰雪已统一清结果并连续三帧确认，见9.6。必须先检查返回码。人员已接入地面定位；缺标定、倍率未知、投影失败或参考工况无效仍可使有框目标保持未知，正式接入必须验证这些降级状态。
+算法库输出的是观测与判断，不负责执行联锁、保持报警、恢复策略或传感器故障处置。`ALERT_NONE` 可表示无对象、未知距离、未知姿态、计量无效、窗口未结束或冰雪作业跳帧，不能一律解释为确认安全。6139472历史三组业务错误均可能留旧结果；6aaf99e 的冰雪已统一清结果并连续三帧确认，见9.6。必须先检查返回码。人员已接入地面定位；缺标定、倍率未知、投影失败或参考工况无效仍可使有框目标保持未知，正式接入必须验证这些降级状态。
 
-头文件中的≤1秒、≤15秒、≥1fps是需求／说明，当前没有相应强制执行与本次硬件验收。此前五处初始化注释已由“约60秒返回Timeout”改为“超时控制预留，当前实现未启用”，属于说明纠正，没有增加超时机制。SDK卡死、低帧率、时戳倒退、相机离线后的主控行为须由产品定义并验证。[初始化说明](/home/tronlong/lyp/code/edgevision/modules/height_limit/include/alg/height_limit.h:156)
+头文件中的≤1秒、≤15秒、≥1fps是需求／说明，当前没有相应强制执行与本次硬件验收。此前五处初始化注释已由“约60秒返回Timeout”改为“超时控制预留，当前实现未启用”，属于说明纠正，没有增加超时机制。SDK卡死、低帧率、时戳倒退、相机离线后的主控行为须由产品定义并验证。[初始化说明](/home/tronlong/lyp/code/edgevision/modules/height_limit/include/alg/height_limit.h:178)
 
 <a id="十二问题清单后续重点与验证边界"></a>
 <a id="sec-11"></a>
@@ -1836,9 +1884,9 @@ static void host_log(int level, const char* tag, const char* file,
 <a id="121-已确认问题与影响"></a>
 <a id="sub-11-1"></a>
 
-### 11.1 已确认问题与影响（7d47290）
+### 11.1 已确认问题与影响（6aaf99e）
 
-本节按7d47290区分仍存在、已修复及新边界；历史审计详情保留11.7／11.8。
+本节按 6aaf99e区分仍存在、已修复及新边界；历史审计详情保留11.7／11.8。
 
 | 当前问题或边界 | 证据与影响 |
 | --- | --- |
@@ -1856,8 +1904,10 @@ static void host_log(int level, const char* tag, const char* file,
 | 内部计时仍32位 | 公开int64时间戳不代表完整64位节流；负值／乘法溢出未统一处理，见9.3 |
 | 载荷两模式和标定差异 | 框提示重试仍重复encoder，auto复用单次embedding；world_scale及运动门控在人员／载荷路径不同，见5.5.5 |
 | 限位复位及颜色适配 | 已锁存，start=0无法靠合法角度武装重开；count示例漏读input_bgr；基本臂基准仍缺 |
-| ABI版本不足 | height3／snow2已提升；person1／core1已有布局／符号变化，仍须同步头库重编，见9.1 |
-| 部署遗漏及兼容库清理 | 人员脚本未复制SAM／臂头独立模型；旧脚本兼容库清理及自定义包路径问题仍在，见6.2 |
+| 业务 ABI 迁移 | 三组业务类名与图像类型已变，SONAME 分别为 2、4、3。core 早期的 load 签名变化仍须纳入配套库核对，见 9.1 |
+| 限位和人员兼容库清理 | RK3576 SDK／OpenCV 4.9.0 交叉构建的九个示例均依赖 compat 库，两个脚本输出目录均缺该文件，见 6.2 |
+| 单业务源码独立编译 | 完整 SDK 能提供 core 公共头与库。重编各业务源码还依赖客户日志头 `alg/alog.h`，仅提供当前 SDK 时三组均复现编译失败，见 8.8 |
+| 竖屏启动的进程影响 | `run.sh` 先按名称结束三个进程，含 `wpa_supplicant`。没有检查进程是否占用相机，若设备的无线连接依赖该进程，终止它会影响连接，见 6.4 |
 | 交付／其它限制 | 真实SDK/runtime、持续性能、现场精度未验收；ALOG注册竞争、底层重复load状态、Windows导出与Doxygen范围见对应章节 |
 
 已失效的旧缺陷：通用infer未知头现在报ModelInvalidFormat；Release文件名与URL已统一；冰雪无两对象上限、支持三帧并清错误，相交框不再直接失效；限位结窗后已锁存。它们不证明其它边界已解决。
@@ -1867,16 +1917,16 @@ static void host_log(int level, const char* tag, const char* file,
 
 ### 11.2 如何判断是否具备交付条件
 
-当前默认CTest5/5、OpenCV6/7、10示例构建与冰雪补充9/9是主机验证结果；载荷fixture失败已定向解释，原测试仍失败。不能据此称全仓可直接交付。
+当前默认 CTest 5/5，OpenCV CTest 6/7，10 个示例构建成功，冰雪完整回归 11/11。载荷原测试仍失败，单用例诊断见 8.3。
 
-交付前需在实际设备固定头库／模型SHA／runtime，验证正分检测、颜色与坐标、人员真实标定和足迹、后台刷新／取消／释放、限位锁存／复位及穿孔边界、冰雪反光／白漆／遮挡与暗雪；采独立标注统计误报漏报，并测总墙钟延迟、峰值内存与长期稳定性。Qt工具须补齐依赖后实际编译和相机／触屏验收；ABI变更须同步重编宿主。源码头中的响应时间是需求，不是本次硬件结果。
+交付前需在实际设备固定头库／模型SHA／runtime，验证正分检测、颜色与坐标、人员真实标定和足迹、后台刷新／取消／释放、限位锁存／复位及穿孔边界、冰雪反光／白漆／遮挡与暗雪；采独立标注统计误报漏报，并测总墙钟延迟、峰值内存与长期稳定性。竖屏工具已交叉编译，设备上的相机／触屏与 Weston/Wayland 尚待验收；ABI变更须同步重编宿主。源码头中的响应时间是需求，不是本次硬件结果。
 
 <a id="123-建议实施顺序"></a>
 <a id="sub-11-3"></a>
 
 ### 11.3 建议实施顺序
 
-1. 对齐三组业务错误结果契约并覆盖“旧告警→失败”；建立OpenCV／9示例CI并修复test_load_area失败，修正部署脚本compat及运行库，验证新的统一模型来源。
+1. 对齐三组业务错误结果契约并覆盖“旧告警→失败”；检查 OpenCV 及 10 个示例的 CI 覆盖并修复test_load_area失败，修正部署脚本compat及运行库，验证新的统一模型来源。
 2. 完成时间戳内部64位化及ABI迁移；验证人员新YOLOX／BGR／NMS正例与性能，修正越界框、NV12转色及底层通用输入布局。
 3. 完成每路／倍率车体标定及C++正例验收；可选跨路合并先修角色冲突再启用。
 4. 验证限位明确缓存与末次回退，明确基本臂、失败帧、时间戳和重开策略。
@@ -1887,9 +1937,9 @@ static void host_log(int level, const char* tag, const char* file,
 
 ### 11.4 本报告的验证边界
 
-本轮固定7d472900f790e1bf7abe0ada2ce82108b533b3c8，核对相对两原基线的全部净变更路径与现行关键调用链；第三方JSON仅核依赖与调用，不宣称逐行审查。二进制模型只核字节数、SHA和可打印声明，未检查网络数值／训练数据。通过／失败结果以8.3为准，独立探针与临时fixture诊断不计入CTest。
+本轮从固定提交 `6aaf99e2e323e825e7f949d93e2a8d4a40d5080d` 导出源码，核对与 7d47290 的变化。第三方 JSON 核查包含和调用关系，模型核对字节身份与可打印元数据。独立探针归其原执行提交。
 
-未运行真实SDK/NPU、板端交叉部署、真实相机、Qt UI、现场精度或持续性能；未重跑全部历史Python／预处理／ABI探针，未跑服务器CI及clang-format。本轮修正文档，没有修改生产源码、测试或模型；不能把发现问题转写为已修复。
+本轮执行主机 stub 测试，补查 SDK-only 单模块构建，并交叉编译三组业务示例和竖屏工具。板端 Qt UI、相机、真实 SDK／NPU、现场精度及持续性能尚未验收。历史 Python、ABI 及预处理探针未全部重跑。核验修改限于本文及四 API 专文。
 
 <a id="125-核验依据与复现入口"></a>
 <a id="sub-11-5"></a>
@@ -1898,14 +1948,14 @@ static void host_log(int level, const char* tag, const char* file,
 
 | 对象 | 复核方式 |
 | --- | --- |
-| 固定源码 | git -C /home/tronlong/lyp/code/edgevision show 7d47290:路径 |
-| 两轮净增量 | git diff 5d1766e 7d47290；git diff 6139472 7d47290 |
+| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show 6aaf99e:路径` |
+| 直接版本差异 | `git diff --find-renames 7d47290 6aaf99e` |
 | 公共契约／现行实现 | 三组业务头及.cpp、core后端／Rows、载荷自动／异步、限位锁存、冰雪工作面 |
-| 主机构建与失败诊断 | 8.3中的快照／两配置／9项示例命令及fixture单变量诊断 |
+| 主机构建与失败诊断 | 8.3 两套配置、冰雪 11 项示例回归与载荷测试证据 |
 | 部署与版本 | 8.1／8.8、各模块CMake、生成版本头；真实SDK仍未验收 |
 | 历史人员分支 | 11.8固定6139472；历史分叉未合入的描述只适用于当时，当前已合入 |
 
-本轮保存的临时构建日志位于/tmp/ev_7d_{default,opencv}_{configure,build,ctest}.log，补充示例/tmp/ev_7d_demo.log；它们用于本次追溯，目录不会成为长期接口或验收保证。
+本轮构建、测试和核验日志位于 [edgevision_6aaf99e_audit.LLQHtU](/tmp/edgevision_6aaf99e_audit.LLQHtU)。复现使用 8.3 的固定提交与命令。
 
 <a id="127-相对旧基线的变化"></a>
 <a id="sub-11-6"></a>
@@ -2012,7 +2062,18 @@ static void host_log(int level, const char* tag, const char* file,
 
 <a id="sub-11-9"></a>
 
-### 11.9 当前统一基线的增量覆盖（7d47290）
+### 11.9 从 7d47290 到 6aaf99e 的变更
+
+| 提交 | 核对结果 | 对应位置 |
+| --- | --- | --- |
+| `783fed6` | 三组业务类型与检测类拆分，SONAME 更新。根 models/ 七份文件改名，移除三个人员模型别名。三类脚本传递自定义 CMake 包目录，人员补拷两份 SAM 及独立臂头文件。冰雪资源及配置按模型覆盖规则暂存 | 6.2、6.6、8.1、9.1、四 API 专文 11 |
+| `815d83d` | 新增独立竖屏标定工程，复用原有几何与标定实现，修改触屏布局与构建运行入口 | 6.4、8.3 |
+| `658cd68` | 合并前两条开发线，现行树包含接口变更和竖屏工具 | 当前固定版本 |
+| `6aaf99e` | 仅改竖屏 `run.sh`，在选取程序和设置 Wayland 环境之前发出三次按名称的进程终止请求 | 6.4 |
+
+`git diff --find-renames 7d47290..6aaf99e` 列出 120 个净变更路径，其中竖屏工具 49、业务模块 23、示例 24、模型 11、测试 5、其余根构建／核心头／文档 8。模型改名按一条路径计算。导出的 260 个跟踪文件均逐项比对 Git blob 与执行位。[文件清单及差异](/tmp/edgevision_6aaf99e_audit.LLQHtU/snapshot-manifest.tsv)上轮 7d47290 的范围见下文历史记录。
+
+#### 7d47290 历史核验范围
 
 相对5d1766e的140个净变更路径按下表归属；相对6139472另核132个路径，用于识别原人员分支没有的冰雪／构建改动。文件数只证明范围清单，不表示每个分支都实测或不存在缺陷。
 
@@ -2032,7 +2093,7 @@ static void host_log(int level, const char* tag, const char* file,
 | `tools/distance_calibration_demo/` | 48 |
 | `其它公共头／构建／文档` | 9 |
 
-主要现行差异已回写对应正文：NearLoad独立臂头模型、自动SAM及异步缓存见5.5；限位锁存、颜色和穿孔阈值见5.6；独立工况／core三参load及版本见9.1；冰雪HSV收回和相交框独立计量见5.7及四API专文3.4；模型新身份见6.6；Qt工具见6.4。任意有限越界分数钳值不能被解释成仅容忍微小量化误差，后端未知通用头报错也不代表业务切换为80类。
+7d47290 的业务更新包括：NearLoad独立臂头模型、自动SAM及异步缓存见5.5；限位锁存、颜色和穿孔阈值见5.6；独立工况／core三参load及版本见9.1；冰雪HSV收回和相交框独立计量见5.7及四API专文3.4；模型新身份见6.6；Qt工具见6.4。任意有限越界分数钳值不能被解释成仅容忍微小量化误差，后端未知通用头报错也不代表业务切换为80类。
 
 源码仍有与实现不完全相符的注释，例如相机号打包、载荷缓存STALE／失败面积、限位score下边界、count示例颜色读取。报告按实现描述并标出差异，不把注释或提交标题当验收证据。
 
@@ -2040,19 +2101,13 @@ static void host_log(int level, const char* tag, const char* file,
 
 ### 11.10 审计完整性与验证深度
 
-本报告完成的是固定提交的增量与关键调用链核验，**不是所有源码逐行、所有状态组合无遗漏或系统验收完成的保证**。140／132个变更路径归类、源码行数和CTest数量都不能单独证明语义审计完整。第二轮已发现并修正“所有初始化失败完整回滚”的过度概括，说明结论仍需以可反查证据为边界。
-
-| 范围 | 本轮达到的深度 | 尚缺的证据 |
+| 范围 | 本轮证据 | 尚缺的证据 |
 | --- | --- | --- |
-| 三组公共头／ABI／配置 | 与当前定义、调用和版本装配逐项对照；安装SDK最小人员宿主及独立臂头失败重试 | 跨工具链布局、旧宿主／旧二进制混用、真实双模型输出 |
-| 人员检测／标定／区域 | 当前关键实现与旧结论复查；原仓库人员／标定测试通过 | 全部正分人员场景、边界点／标定畸变与真实现场误报漏报 |
-| 载荷框提示／自动SAM | 原测试、面积失败单变量诊断，以及新增自动模式合成正例／阈值探针 | 真实双模型张量、任意mask／NaN logit、所有候选选择组合及全密度性能 |
-| 异步缓存与生命周期 | 公开接口补跑首次建立、复用、失败STALE、失活、过期和释放重建；初始化部分保留白盒复现 | SDK内阻塞取消、任务交错压力、所有失败注入点、线程异常与长期资源测量 |
-| 限位／冰雪 | 现行状态机、取证与计量规则复查；仓库合成／脚本runtime测试；完整冰雪示例回归 | 真实安装ROI、反光／雪面／遮挡、相机及设备连续运行 |
-| 后端／预处理／日志 | 当前实现与旧报告对照；分数／exp／形状定向探针 | 真实SDK、驱动内部、全部通用输出形状；旧NV12／边缘及日志探针未全重跑 |
-| Qt／Python／CI／部署工具 | Qt新增源码及依赖核查、模型SHA；主机安装／打包和冰雪模拟脚本 | Qt缺依赖未构建；历史Python测试未全重跑；真实交叉部署及服务器CI未执行 |
-
-“源码确认”“主机合成通过”“未验证”须分别阅读；模型、SDK内部和第三方JSON的审查深度没有因补查而扩大。任何以本文为交付依据的结论，都应引用对应提交、执行条件和上述限制，不能只引用“已全面分析”。
+| 公共接口、模型和部署 | 固定提交差异、模型 blob 与 SHA-256、安装及三模块打包、ELF 导出与宿主示例。三组业务交叉构建及依赖文件对照及 SDK 搬迁和动态加载对照 | 跨版本混用、不同工具链 ABI、板端运行依赖 |
+| 人员和载荷 | 主机测试、载荷失败单变量对照、同步／异步告警正分探针、1 ms 时间戳回绕。其它载荷探针保留历史提交 | 真实 SAM 张量、并发压力及现场误报漏报 |
+| 冰雪和限位 | 主机合成测试、冰雪示例 11 项和公共 API 32 条断言，形状、薄图、CLI、时间戳时序、旧缓存迁移及限位周期探针 | 真实相机、工作面反光与遮挡、安装 ROI、时延和精度 |
+| 竖屏标定工具 | 布局和启动源码、aarch64 构建、ELF 架构 | 板端运行、触控、相机及 Wi-Fi 行为 |
+| 后端、日志和 Python | 核心输出形状和薄图边界、回调异常、16 个 Python AST，另有本地 CI 脚本和替身发布 | SDK 内部、真实后端和未重跑的历史工具测试 |
 
 <a id="sec-12"></a>
 
@@ -2062,20 +2117,20 @@ static void host_log(int level, const char* tag, const char* file,
 
 | 症状 | 按顺序检查 | 详细入口 |
 | --- | --- | --- |
-| 程序启动即找不到so／符号 | 核对ELF架构、实际加载库、SONAME和库搜索路径；height现在依赖.so.3，snow依赖.so.2；公共结构变化后重编宿主，不能混用旧头与库 | 8.1、8.5、8.8、9.1 |
-| 编译提示缺evs/export.h、EvsStatus或旧冰雪detect | 更新include为evs/types.h、枚举名为EvsErrorCode、冰雪调用补工况；同步头库重编。构建树仍需显式链接core | 8.8、9.1 |
+| 程序启动即找不到so／符号 | 核对ELF架构、实际加载库、SONAME和库搜索路径；现行 height、snow、person 的 SONAME 分别为 .so.4、.so.3、.so.2。按本版实际类型重编宿主 | 8.1、8.5、8.8、9.1 |
+| 编译提示缺evs/export.h、EvsStatus或旧冰雪detect | 更新include为evs/types.h、枚举名为EvsErrorCode、冰雪调用补工况；同步头库重编。根工程导出的业务 target 已传递 core | 8.8、9.1 |
 | 旧构建树仍报CalibrationSet链接失败 | 核对是否已到a0aa869之后并重配；现测试直接编入实现且已通过，区别旧产物／旧配置与当前源码 | 8.3.3、8.7 |
-| 冰雪成功但没有推理 | 检查is_working是否为1；合法图像会成功跳帧，context_valid不影响此判断，耗时0且保留相机号 | 5.7.1、9.6 |
+| 冰雪成功但没有推理 | 检查is_working是否为1；合法图像会成功跳帧，冰雪工况只有 is_working，跳过时耗时为 0 且保留相机号 | 5.7.1、9.6 |
 | 错误调用后仍读到报警或旧框 | 人员／限位当前仍可残留结果；冰雪错误已清结果及计数。核对实际加载库与返回码，勿消费失败结果 | 4.4、9.5～9.6 |
 | 模块包找不到CMake配置／alog.h | 模块tar不含全仓CMake包，手工指定include与lib或使用完整SDK；alog.h使用客户配套头 | 8.3.4、8.8、9.7 |
 | 初始化失败或更换配置没有生效 | 先读完整模块错误码；核对模型、标定及工作目录、OpenCV开关；已初始化再次initialize会忽略新配置，更换模型／标定须释放重建 | 4.3、5.8、9.5 |
-| 返回0但始终没有框 | 确认不是stub；人员当前需单类YOLOX、内部BGR／左上letterbox；检查固定0.05下限、NMS及周期。直接调用底层infer时另查未知头成功空结果 | 5.1～5.3、5.5.1 |
+| 返回0但始终没有框 | 确认不是stub；人员当前需单类YOLOX、内部BGR／左上letterbox；检查固定0.05下限、NMS及周期。直接调用底层infer时区分未识别检测头返回 0x2003 与已识别但无目标返回 0 | 5.1～5.3、5.5.1 |
 | 调低人员confidence仍没有更多影子框 | shadow已受0.05下限和业务NMS过滤；nms_threshold也会改变影子列表，不能仅调confidence | 5.5.1、5.8 |
 | 换新版库后抽帧异常或宿主崩溃 | 同步新的int64_t时间戳公共头并重编全部调用方；内部计时仍取低32位，检查大时间差、负值和时戳回退 | 8.3.6、9.1、9.3 |
 | 框在左上边缘被画大或位置不准 | 区分归一化中心框与客户像素左上框；不要重复逆映射；检查已知左上越界裁剪问题及末行列预处理边界 | 5.1、9.2 |
 | 人员有框但距离／角度是-1 | 先区分shadow与display；核对适用JSON是否加载、宽高比／镜像／世界坐标、臂头zoom_ratio及投影有效性，吊钩参考还需有效工况 | 5.5.1～5.5.3 |
 | 多倍率定位突变或地面坐标偏移 | 检查是否跨越最近倍率选择边界，当前不插值；确认各路／倍率各自标定，且世界点使用同一车体原点和方向 | 5.5.2、7.1 |
-| 人员区内目标未报警或报警不连续 | 核对工况、任务区域与参考点、3次实际推理计数；跳过帧保持计数、静止清零，未知位置不触发区域报警；无效工况near-load分支有限制 | 5.5.3、7.4 |
+| 人员区内目标未报警或报警不连续 | 核对工况、任务区域与参考点、3次实际推理计数；节流和未知观察保持计数、静止清零，未知位置不触发区域报警；无效工况near-load分支有限制 | 5.5.3、7.4 |
 | 人员目标数量或来源异常 | 默认跨路不去重；来源看两个平行数组，未配置video_channel时为空；合并ON存在重复角色同组缺陷，标量camera_channel不可代替来源数组 | 5.5.4、9.4 |
 | 限位没有推理或一直Unknown | 检查图像合法性、工况、起止角度、detect_period_ms及图像时间戳；窗外／跳帧inferred=false，有框无OpenCV也只能判断未知姿态 | 5.6、7.5 |
 | 限位最终状态与当前框不同 | 最终状态可来自窗口内最高检测分的明确观察；角度超窗不推理也可结窗。分开读inferred、decided、detections和switch_state | 5.6.2、7.8.3 |
@@ -2093,7 +2148,7 @@ static void host_log(int level, const char* tag, const char* file,
 
 ## 13. 源码定位索引
 
-以下入口按7d47290核对，链接打开工作树；源码更新后用`git -C /home/tronlong/lyp/code/edgevision show 7d47290:路径`读取固定对象。行号用于导航，结论须结合完整函数与条件；历史章节使用注明的原提交。
+源码入口按 `6aaf99e` 核对。链接打开工作树，固定对象可用 `git -C /home/tronlong/lyp/code/edgevision show 6aaf99e:路径` 读取。
 
 | 当前源码入口 | 阅读内容 |
 | --- | --- |
@@ -2101,21 +2156,21 @@ static void host_log(int level, const char* tag, const char* file,
 | [modules/person_detection/include/alg/person_detection.h:44](/home/tronlong/lyp/code/edgevision/modules/person_detection/include/alg/person_detection.h:44) | 独立工况、双模型、自动／异步配置与结果 |
 | [modules/person_detection/src/person_detection.cpp:449](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:449) | 后台刷新、缓存及门控 |
 | [modules/person_detection/src/person_detection.cpp:1179](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1179) | 人员装配与多路推理 |
-| [modules/person_detection/src/person_detection.cpp:1699](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1699) | UnderLoad生命周期与结果发布 |
+| [modules/person_detection/src/person_detection.cpp:1701](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1701) | UnderLoad生命周期与结果发布 |
 | [modules/person_detection/src/person_calibration.cpp:734](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_calibration.cpp:734) | 人员臂头臂况修正 |
 | [modules/person_detection/src/boom_condition.h:44](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/boom_condition.h:44) | 闭式平移／高度缩放 |
 | [modules/person_detection/src/load_area/load_area_engine.cpp:239](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/load_area/load_area_engine.cpp:239) | 载荷几何／自动区域选择 |
 | [modules/person_detection/src/load_area/mobilesam.cpp:525](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/load_area/mobilesam.cpp:525) | 自动SAM点阵与token筛选 |
 | [modules/person_detection/src/load_area/calibration.cpp:195](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/load_area/calibration.cpp:195) | 载荷标定与单位 |
 | [modules/person_detection/src/load_area/polygon.cpp:117](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/load_area/polygon.cpp:117) | 足迹有效性 |
-| [modules/height_limit/include/alg/height_limit.h:49](/home/tronlong/lyp/code/edgevision/modules/height_limit/include/alg/height_limit.h:49) | 独立工况、颜色及穿孔阈值 |
+| [modules/height_limit/include/alg/height_limit.h:71](/home/tronlong/lyp/code/edgevision/modules/height_limit/include/alg/height_limit.h:71) | 独立工况、颜色及穿孔阈值 |
 | [modules/height_limit/src/height_limit.cpp:302](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit.cpp:302) | 结窗取证／锁存／重开 |
 | [modules/height_limit/src/height_limit_threading.cpp:421](/home/tronlong/lyp/code/edgevision/modules/height_limit/src/height_limit_threading.cpp:421) | score上下阈值比较 |
-| [modules/winch_snow/include/alg/winch_snow.h:38](/home/tronlong/lyp/code/edgevision/modules/winch_snow/include/alg/winch_snow.h:38) | 工况／三个阈值／结果 |
+| [modules/winch_snow/include/alg/winch_snow.h:60](/home/tronlong/lyp/code/edgevision/modules/winch_snow/include/alg/winch_snow.h:60) | 工况／三个阈值／结果 |
 | [modules/winch_snow/src/winch_snow.cpp:304](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/winch_snow.cpp:304) | NMS保留框独立计量 |
 | [modules/winch_snow/src/work_surface.cpp:245](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/work_surface.cpp:245) | 工作面一致性与边界 |
-| [modules/winch_snow/src/snow_measurement.cpp:220](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/snow_measurement.cpp:220) | 质量门与分母 |
-| [modules/winch_snow/src/snow_measurement.h:29](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/snow_measurement.h:29) | 私有HSV默认值 |
+| [modules/winch_snow/src/snow_measurement.cpp:222](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/snow_measurement.cpp:222) | 质量门与分母 |
+| [modules/winch_snow/src/snow_measurement.h:28](/home/tronlong/lyp/code/edgevision/modules/winch_snow/src/snow_measurement.h:28) | 私有HSV默认值 |
 | [include/evs/rknn_backend.h:74](/home/tronlong/lyp/code/edgevision/include/evs/rknn_backend.h:74) | load三参及原始输入API |
 | [src/backend/rknn/rknn_backend.cpp:613](/home/tronlong/lyp/code/edgevision/src/backend/rknn/rknn_backend.cpp:613) | 通用头不识别报错 |
 | [src/backend/rknn/detection_rows.h:107](/home/tronlong/lyp/code/edgevision/src/backend/rknn/detection_rows.h:107) | 分数及exp参数钳值 |
@@ -2130,11 +2185,12 @@ static void host_log(int level, const char* tag, const char* file,
 | [tests/CMakeLists.txt:1](/home/tronlong/lyp/code/edgevision/tests/CMakeLists.txt:1) | 测试注册与隔离runtime |
 | [examples/person_detection/under_load_demo/main.cpp:88](/home/tronlong/lyp/code/edgevision/examples/person_detection/under_load_demo/main.cpp:88) | 异步等待与工况CLI |
 | [examples/height_limit/count_demo/demo_common.h:175](/home/tronlong/lyp/code/edgevision/examples/height_limit/count_demo/demo_common.h:175) | 漏读input_bgr |
-| [examples/height_limit/batch_demo/main.cpp:191](/home/tronlong/lyp/code/edgevision/examples/height_limit/batch_demo/main.cpp:191) | 逐图复位及start=0限制 |
+| [examples/height_limit/batch_demo/main.cpp:193](/home/tronlong/lyp/code/edgevision/examples/height_limit/batch_demo/main.cpp:193) | 逐图复位及start=0限制 |
 | [examples/winch_snow/tests/test_demo.py:1](/home/tronlong/lyp/code/edgevision/examples/winch_snow/tests/test_demo.py:1) | 完整示例回归 |
 | [tools/distance_calibration_demo/CMakeLists.txt:1](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo/CMakeLists.txt:1) | 独立依赖／dc_tests |
 | [tools/distance_calibration_demo/src/calibrate/ground_model.cpp:139](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo/src/calibrate/ground_model.cpp:139) | 单应／PnP／JSON |
 | [tools/distance_calibration_demo/src/ui/four_point_tab.cpp:934](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo/src/ui/four_point_tab.cpp:934) | 四点交互与双映射 |
 | [tools/distance_calibration_demo/src/ui/touch_number_dialog.cpp:1](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo/src/ui/touch_number_dialog.cpp:1) | 触屏数字输入 |
+| [tools/distance_calibration_demo_portrait/run.sh:1](/home/tronlong/lyp/code/edgevision/tools/distance_calibration_demo_portrait/run.sh:1) | 竖屏启动顺序与进程影响 |
 | [.gitlab-ci.yml:88](/home/tronlong/lyp/code/edgevision/.gitlab-ci.yml:88) | 上传名与链接 |
 | [cmake/PackageModules.cmake:20](/home/tronlong/lyp/code/edgevision/cmake/PackageModules.cmake:20) | 组件打包 |
