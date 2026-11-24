@@ -1,138 +1,125 @@
-# 卷扬冰雪 UI：占比含义、稳定性核验与优化
+# 卷扬冰雪 UI 实现与板端验证
 
-> **版本边界**：本文是 2026-10-21 的历史验证，不覆盖 `e3e86d9` 的统一 demo；新入口与当前验证范围见[增量记录](../edgevision分析报告.md#96-冰雪专用接口的数据契约)。
+本报告合并旧设备程序核对、Qt Quick 接入方案、首版板测和 1.1 版复测。两轮板测均为 2026-10-21 的 RK3588 Ubuntu 单路相机记录，使用真实相机、当时的 RKNN 模型与配套动态库。首版和 1.1 版对应各自的安装产物和证据。查阅时可直接跳到[板端结果](#ui-evidence)、[历史复现条件](#ui-reproduction)或[验证边界](#ui-limits)。
 
-核验日期：2026-10-21。源码根目录 `/home/tronlong/lyp/code/edgevision`；板端 `192.168.2.127`，RK3588 Ubuntu。
+| 阶段 | 实现及适用范围 |
+| --- | --- |
+| 设备旧程序 `evs_ice_ui` | Qt Quick 拉起 `evs_ice_cam`，用 stdout 传结果，用 PPM 传图像。检查范围为当时二进制、配置及调用链 |
+| 独立 `winch_ice_ui` 首版 | 使用有源码的 Qt Quick 宿主、旧 `evs::winch_ice::Detector` 和同帧内存包。实测 500 次检测 |
+| 独立 `winch_ice_ui` 1.1 | 补充显示口径、结束时序、相机配置重读与依赖记录。实测 1000 次检测 |
+| `e3e86d9` | 后续历史统一 demo，提供 image、camera、ui 三种入口。该版本的运行范围按资料提交 `32bbca4` 的总体报告第 6.7 节查阅 |
+| `aa67258` | 现行冰雪接入使用 `WinchSnowDetector`，仓库的冰雪示例入口为 `winch_snow_basic` 图片及序列回放。下文的相机、Qt 操作与构建命令属于历史独立宿主。[现行四 API](../卷扬冰雪四个对外API调用链分析_0836b37.md#section-3)、[现行示例](../卷扬冰雪四个对外API调用链分析_0836b37.md#section-11) |
 
-本报告补充《evs_ice_ui_实现与板端验证.md》。本轮修改仅涉及 `tools/winch_ice_ui/` 和对应接入说明，没有修改模型、计量规则、公共 Detector API 或报警阈值。
-
-算法库、客户 API 和模型的阶段核验见[算法与 API 核验](../evs_ice/evs_ice_算法与API核验.md)。
-
-## 1. 13.2% 究竟表示什么
-
-按当前库的定义，它是“框内冰雪候选面积占比”的估算值：
+## 旧设备程序及接入约束
 
 ```text
-ice_ratio × 100%
-= 框内符合 HSV 冰雪颜色规则、经形态学处理后的候选像素数
-  ÷ 检测矩形框全部像素数 × 100%
+Qt Quick / QProcess → evs_ice_cam --channel 0
+                     ├─ GStreamer NV12 → VisionTask::detect → stdout：比例、报警、首个框
+                     └─ NV12 转 RGB → 编号 P6 PPM → Qt 定时读取并叠加
 ```
 
-例如一个框包含10000个像素，其中1320个被规则判为候选，结果就是13.2%。它不是模型置信度，也不是整幅图的冰雪比例。
+旧程序对相机只启动一路，通道 0 映射到 `/dev/video0`。配置表存在多条映射，但旧 UI 启动参数固定。旧选择器找不到通道时会回退，显式命中时也不检查 `enable`。任务 YAML 与采集 JSON 承担不同职责，修改其中一处不会自动切换物理相机。
 
-模型负责定位卷扬，框是模型返回的卷扬框，不是冰雪轮廓。颜色规则默认S≤80、V≥180，再做3×3开闭运算；分母是矩形框width×height，没有把支架、缝隙和背景从卷扬真实表面中分割出来。白色地面、背景和反光可能误计，暗雪、透明冰可能漏计。
+旧 UI 解析 stdout 的尺寸和首个框，但未使用结果帧号与 PPM 配对。它约每 80 ms 尝试读取最近的完整 PPM，再用当前结果叠加框和文字。旧任务配置记录为 `backend: mock`、`output_format: yolov8` 和 `area_ratio: 0.3`，这次只读核对验证的是调用结构。后续真实 RKNN 证据来自独立宿主。
 
-当前室内画面存在把地面误识别为卷扬的情况。即使API返回valid=true，也只表示通过了现有可观测性检查，不能证明框里真的有卷扬或冰雪。不能把现场约12%～15%的数值解释为已经确认的真实积雪覆盖率。
-
-绿色表示有效估算低于阈值；红色表示有效估算达到或超过阈值；黄色虚线框/N/A表示无效。当前area_ratio=0.5，即50%。没有目标显示NO RESULT。编号#1、#2仅代表本帧顺序，不是跨帧跟踪ID。全局报警继续使用库返回的alert_level，UI不独立发明算法结论。
-
-计量来源：`src/tasks/winch_ice/ice_measurement.cpp`；报警来源：`src/tasks/winch_ice/winch_ice_plugin.cpp`；显示来源：`tools/winch_ice_ui/ui_support.cpp`。
-
-## 2. 已修复和改善的内容
-
-| 问题 | 本轮处理 |
+| 接入约束 | 独立宿主的实现 |
 | --- | --- |
-| 裸编号/百分比容易误读 | 框上改为“#1 框内冰雪估算 13.2%”；常驻显示颜色说明、分母估算提示和背景/反光限制 |
-| 小窗口指标截断、标题区可能重叠 | 指标分两行；标题和状态区明确分配宽度；按钮宽度自适应；支持最小800×480 |
-| 没有图像仍可点击保存 | 无帧时禁用快照；停止中禁用重复启停，并显示“正在停止…” |
-| 停止或出错后还保留旧指标 | 清除旧图像的同时清除旧FPS、阈值和帧号显示 |
-| 修改相机JSON后仍使用启动时缓存 | 每次开始、每次切换通道重新读取；无效配置报错，开始不会静默回退到别的相机 |
-| 相机相对路径依赖工作目录 | 要求绝对设备路径；原有重复/禁用/缺失/类型校验继续生效 |
-| 有限帧结束可能遗漏最后一帧 | 在消费完成队列前读取两个线程的完成标志；若线程在其后完成，下一轮先交付最终结果再结束会话 |
-| Ctrl+C/终端断开/进程终止直接结束 | SIGINT、SIGTERM、SIGHUP的处理器只设置标志；GUI定时读取后正常停止并等待资源释放 |
-| EOS时消费者已退出仍可能等待缓冲消费 | Appsink增加wait-on-eos=false；保留max-buffers=1、drop=true和有限时取帧 |
-| 导出数据没有记录占比口径 | JSON新增ice_ratio_basis和object_identity；原有ice_ratio、confidence和坐标字段保留 |
-| 现场难以判断实际依赖环境 | ready启动事件记录版本、Qt/GStreamer运行时版本、平台和配置路径；程序版本1.1 |
+| 相机来源 | 按逻辑号严格选择设备并检查唯一性、存在性和启用状态。选中通道与该实例的 `camera_channel` 一致。首版实测仅通道 0 |
+| 像素数据 | 从 GStreamer caps 获取实际尺寸和格式，按 `GstVideoFrame` 的 offset 和 stride 整理为自持有的紧凑 RGB。GstBuffer 解映射后仍持有可用的像素 |
+| 线程 | 独立采集线程和算法线程，检测器在同一算法线程串行初始化、检测和释放。待处理帧与完成包容量各一 |
+| 显示与快照 | 会话、帧序号和通道绑定原图与结果。显示和快照使用同一帧的原图、叠加图、JSON；界面缩放时同步映射框 |
+| 状态 | 分开表示无目标、无效计量、API 错误和相机错误。切换通道等待旧会话停止，错误或过期结果清除旧数据 |
+| 退出 | GUI 发起停止，等待采集和正在执行的同步推理返回，算法线程释放实例后结束会话 |
 
-结束时序问题的关键不是调大队列，而是保证“观察到线程已经完成”之后，仍先消费最后一次写入的完整图像/结果包。容量仍为1，不累计旧帧。
-
-## 3. 保持有效的实现约束
-
-- 采集和检测各自在线程中执行，Detector初始化、detect、release在同一算法线程串行调用。
-- 采集帧按实际GstVideoFrame offset/stride整理；解映射后仍持有独立RGB缓冲。
-- 待处理帧、已完成帧各只有一个位置；慢消费者覆盖旧待处理数据，不无限积压。
-- UI接收同一包中的原图、对象、帧号和通道；缩放时同步映射框，不通过分离的PPM/stdout猜测配对。
-- 无目标、无效结果、API错误、相机错误分别显示；错误或过期时不会保留旧的正常绿框。
-- UI调用配套的libevs_ice和libevs_core，不改动旧evs_ice_ui。运行包的库加载路径已核对。
-
-## 4. 实测证据
-
-本轮全部使用本设备真实相机、正式RKNN模型与配套动态库，没有向正式API注入假检测框。
-
-| 检查 | 实际结果 |
-| --- | --- |
-| 板端原生构建 | 通过，程序版本1.1 |
-| CTest全套 | 7/7通过；UI宿主检查PASS=53 FAIL=0 |
-| X11真实界面 | 16项通过：启停、快照同帧、切换限制、错误恢复、配置重读等 |
-| 最终帧 | 连续10次单帧会话：最后detect帧、最后交付帧、最终快照JSON帧号均一致 |
-| 正常退出 | SIGINT、SIGTERM、SIGHUP及未开始时SIGTERM均正常退出；有会话时记录release和session_finished |
-| 连续检测 | 1000次detect、1000次完成包交付、API错误0，采集1001帧 |
-| 最小窗口 | 真实800×480窗口截图，按钮和提示可见；随后恢复最大化 |
-| 依赖 | Qt5.15.3、GStreamer运行时1.22.9、xcb；加载package/lib中的配套so |
-
-1000帧含启动、最终快照及退出共86.568秒，约11.55次处理/墙钟秒；detect中位数66.654ms、P95 79.948ms。此为offscreen稳定性检查，真实X11界面另行验证。完成包交付次数不等同于显示器实际刷新次数。
-
-启动10秒后的RSS采样约75.6～148.4MiB，最后约75.6MiB；最后采样已接近资源释放阶段，不能据此推导稳态内存更低或证明没有泄漏。约87秒的测试不构成小时级稳定性验收。
-
-证据：`review_20261021/ctest.log`、`gui_probe_result.json`、`runtime_review_result.json`、`review_sustained_summary.json`、`compact_review_result.json`，以及对应测试脚本和日志。
-
-![真实最小窗口](review_20261021/ui_800x480.png)
-
-截图中的地面大框仍是模型误检，绿色仅表示当前估算低于报警阈值。
-
-## 5. 兼容性范围
-
-已实测的是本设备AArch64/RK3588 Ubuntu、Qt5.15.3和现有GStreamer/OpenCV/RKNN环境。CMake声明Qt≥5.12、GStreamer≥1.16；这表示源码依赖下限，不代表已经逐版本、逐板卡验证。
-
-- Qt5宿主与算法库分开，Qt依赖没有进入算法库；没有新增Qt6接口。
-- 继续使用设备现有drop属性；不强制使用GStreamer1.28才新增的leaky-type。wait-on-eos从1.8提供，在当前依赖下限内。
-- 当前只实现Linux原始V4L2取流，经videoconvert转RGB；没有MJPEG/H.264解码链。不同设备不支持请求分辨率/帧率时会报错，不保证自动协商到其他模式。
-- 默认软件渲染，避免额外要求可用的Qt Quick OpenGL环境；实际桌面还需要匹配的Qt平台/QML插件和字体。Wayland、eglfs、Qt6、其他发行版没有完成实测。
-- 安装包是本机架构的程序，不是包含操作系统依赖的通用自包含包。配套核心库、冰雪库、模型和头文件应保持匹配，不能随意混入旧版本so。
-- 本轮实际相机仍为通道0→/dev/video0；其他通道只有配置映射，没有逐路物理验证。
-
-GStreamer官方属性说明：[wait-on-eos与版本](https://gstreamer.freedesktop.org/documentation/applib/gstappsink.html#appsink:wait-on-eos)，[Appsink队列、drop和leaky-type](https://gstreamer.freedesktop.org/documentation/applib/gstappsink.html)。
-
-## 6. 下一阶段应优先处理的事项
-
-1. **先验证定位和占比精度。** 准备实际卷扬的无雪、少量雪、重度雪、反光、暗光及遮挡样本；分别标注卷扬框和冰雪区域，核对漏检、误检和占比偏差。仅靠当前地面场景无法验收覆盖率。
-2. **需要更准确覆盖率时调整计量口径。** 如果需求是“真实卷扬表面覆盖率”，需要表面有效区域或分割掩码作为分母，并验证雪/冰候选；不能只把UI文字改成覆盖率。若要显示冰雪掩码，应由库提供同帧诊断数据，不在UI重复实现一套不同算法。
-3. **长时间验收和故障恢复。** 建议完成8～24小时的CPU/RSS、帧率及温度观察，覆盖相机拔插、设备忙、NPU错误和重复启停。目前相机异常明确停止，恢复后手动开始；尚无有上限的自动重连。
-4. **进程级卡死恢复。** 信号退出依赖驱动和同步NPU调用最终返回；没有硬取消接口。产品常驻可加入心跳和外部看门狗，达到持续无帧阈值后重启进程。本轮没有安装系统服务或改设备自启动。
-5. **快照和日志的长期运行行为。** 当前手动PNG压缩/落盘仍在GUI线程，慢存储可能短时影响界面响应；可以后续改为有界的独立保存任务。三个文件分别原子写入，JSON最后写，不能声称整组文件具有事务原子性。默认不逐帧落图；长期打开--log-json需配套日志轮转和磁盘容量管理。
-6. **性能优化按实测推进。** 当前RGB整理、全尺寸图像复制和Qt绘制都消耗CPU；可评估减少拷贝、按显示分辨率缩图、RGA或纹理上传，但要重新验证色彩、stride、对象坐标和缓冲生命周期。不能只凭相机配置25fps就承诺整链路25fps。
-7. **多实例和其他相机。** 当前没有跨进程相机互斥管理，启动重复程序可能设备忙；现场先退出旧窗口。多相机并行、不同硬件格式和新的显示后端需要单独实现及实测。
-
-可选UI后续功能包括定位置信度独立展示、只读对象列表、阈值编辑与生效提示、掩码开关和报警历史。它们不解决当前模型误检，报警保持/联锁也不能用UI颜色替代。
-
-## 7. 运行位置和复现
+## 开始、检测与显示
 
 ```text
-/home/hytop/l_evs/winch_ice_ui_demo_20261021/
-  source/tools/winch_ice_ui/     本轮宿主源码
-  build/                       原生构建
-  package/bin/winch_ice_ui      版本1.1
-  package/bin/run_winch_ice_ui.sh
-  package/lib/                 配套so
-  package/share/edgevision/    模型、配置、接入说明
-  evidence/review_20261021/    本轮证据与修复前备份
+选择相机 → 协商 RGB 并整理 stride → 最新待处理帧
+→ 旧 Detector 串行处理 → 同帧原图、结果、帧号及通道
+→ 最新完成包 → GUI 显示或保存快照
 ```
 
-设备桌面终端：
+采集速度高于处理速度时可覆盖待处理旧帧，GUI 交付次数与显示器实际刷新分别计量。帧序号用独立的 `uint64_t` 管理。首版的相机与初始化失败会结束会话，单帧 API 错误以错误观察交付，后续可恢复。切换通道在停止后进行，实例按新通道初始化，磁盘 YAML 保持原样。
+
+旧版百分比是 **卷扬矩形框内经 HSV 与形态学规则筛选的候选像素占比**。当时默认 S≤80、V≥180，分母含框内背景。界面绿色表示有效估算低于阈值，红色表示达到阈值，黄色虚线与 N/A 表示计量无效，NO RESULT 表示没有目标。全局告警读取库的结果。帧内对象编号随帧变化。现行算法使用卷筒工作面计量，宿主应按现行结果字段读取比例与告警。[现行数据契约](../edgevision分析报告.md#sub-9-6)
+
+### 1.1 修复项
+
+| 问题 | 1.1 处理 |
+| --- | --- |
+| 对象编号和裸百分比容易误读 | 明示“框内冰雪估算”，提示颜色含义、分母和遮挡/反光限制。导出 JSON 保存比例依据与对象编号口径 |
+| 小窗口、无帧和停止状态 | 支持 800×480 布局，无帧禁用快照，停止中禁止重复操作；停止或出错清除图像、帧号、FPS 和阈值 |
+| 修改相机配置后使用旧缓存 | 开始和切换时重读 JSON，严格校验通道、启用状态和绝对设备路径 |
+| 有限帧结束丢失最后一帧 | 确认可结束后仍先交付最终完成包，并使最终快照匹配检测帧号 |
+| 退出和 EOS 等待 | SIGINT、SIGTERM、SIGHUP 处理器设置停止标志，由 GUI 进入正常停止。Appsink 保留有限取帧与容量一，并设 `wait-on-eos=false` |
+| 实际环境难以确认 | ready 事件记录程序版本、Qt/GStreamer 运行版本、平台与配置路径 |
+
+<a id="ui-evidence"></a>
+
+## 板端验证和证据
+
+两轮均使用 RK3588 Ubuntu、Qt 5.15.3、通道 0 的真实图像及当时配套算法。1.1 还记录了 GStreamer 1.22.9 和 xcb。两轮的连续测试使用 offscreen，X11 真实窗口操作由独立探针验证。首版 500 帧测试从 `/tmp` 启动安装包，验证配套库和配置在更换工作目录后仍可加载。
+
+| 项目 | 首版 | 1.1 |
+| --- | --- | --- |
+| CTest | 7/7，宿主检查 47 项通过。[首版 CTest](validation_20261021/ctest.log) | 7/7，宿主检查 53 项通过。[1.1 CTest](review_20261021/ctest.log) |
+| X11 交互 | 12 项通过，覆盖启停、同帧快照、切换限制和无效设备后的恢复。[首版交互](validation_20261021/gui_probe_result.json) | 16 项通过，涵盖重读配置和结束场景。[1.1 交互](review_20261021/gui_probe_result.json) |
+| 采集／检测／完成包交付 | 501／500／500，API 错误 0 | 1001／1000／1000，API 错误 0 |
+| 墙钟区间 | 46.690 s，约 10.71 次处理/秒 | 86.568 s，约 11.55 次处理/秒 |
+| detect 中位数／P95 | 66.522／82.258 ms | 66.654／79.948 ms |
+| 连续运行原始摘要 | [500 帧结果](validation_20261021/sustained_camera_probe_summary.json) | [1000 帧结果](review_20261021/review_sustained_summary.json) |
+
+首版用真实帧做了两个定向检查：将比例阈值临时调到 0.1，5 帧验证了库告警到界面的传递；将置信度阈值调到 0.99，5 帧验证了空目标与 NO RESULT 的显示。两组测试服务于结果传递核验。[报警探针](validation_20261021/alarm_threshold_probe_summary.json)、[无结果探针](validation_20261021/no_result_probe_summary.json)
+
+1.1 的 10 次单帧会话中，最后一次检测、交付和快照 JSON 使用同一帧号。受控退出覆盖 SIGINT、SIGTERM、SIGHUP 及会话尚未开始时的 SIGTERM。800×480 截图含最小窗口检查。[时序和退出记录](review_20261021/runtime_review_result.json)、[窗口尺寸和恢复记录](review_20261021/compact_review_result.json)
+
+安装包的库加载与版本追溯按以下记录核对。[首版动态库依赖](validation_20261021/installed_ldd.log)、[首版源码和二进制校验清单](validation_20261021/source_binary_manifest.sha256)、[1.1 归档校验清单](review_20261021/packages_review.sha256)
+
+![首版真实相机窗口](validation_20261021/ui_live.png)
+
+![首版无效设备错误状态](validation_20261021/ui_camera_error.png)
+
+![1.1 的 800×480 窗口](review_20261021/ui_800x480.png)
+
+截图中的室内地面大框是模型误检。按启动 10 秒后的进程 RSS 样本，首版约 104.8～149.4 MiB，1.1 约 75.6～148.4 MiB。末次样本接近资源释放阶段，适用范围为该次短时运行。请求的 25 fps、上述墙钟速率、NPU 耗时和 GUI 刷新应分别解读。
+
+<a id="ui-reproduction"></a>
+
+## 历史复现方式
+
+先准备独立 Qt Quick 宿主对应的历史源码包并解压为 `source/`，再准备当时的 `winch_model.rknn` 和板端依赖。首版模型 SHA256 是 `cff5bb8245653e2fcf6eec66ae7083aa6506fad1d2e4fd89bec933a6afe7d5e8`。两个版本的安装包和依赖按各自清单核对，`e3e86d9` 统一 demo 属于后续版本。[首版文件清单](validation_20261021/source_binary_manifest.sha256)、[1.1 归档清单](review_20261021/packages_review.sha256)
+
+下列命令在准备好源码和模型的目录执行。旧宿主的构建声明依赖 Qt ≥ 5.12、GStreamer ≥ 1.16，板端实测组合见[上节](#ui-evidence)。
 
 ```sh
-/home/hytop/l_evs/winch_ice_ui_demo_20261021/package/bin/run_winch_ice_ui.sh --channel 0
+cmake -S source -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DEVS_BACKEND=rknn -DEVS_WITH_OPENCV=ON -DEVS_WITH_GSTREAMER=ON \
+  -DEVS_BUILD_SHARED=ON -DEVS_BUILD_ICE_UI=ON -DEVS_BUILD_LEGACY_TOOLS=OFF \
+  -DRKNN_API_INCLUDE_DIR=/path/to/rknn/sdk \
+  -DRKNN_API_LIB=/lib/librknnrt.so
+cmake --build build -j2
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix "$PWD/package"
+cp winch_model.rknn package/share/edgevision/winch_model.rknn
 ```
 
-SSH启动本轮已核对的X11桌面：
+在已登录的设备桌面启动。无人值守核验可执行有界检测并保存最后帧。
 
 ```sh
-DISPLAY=:0 \
-XAUTHORITY=/run/user/1000/gdm/Xauthority \
-XDG_RUNTIME_DIR=/run/user/1000 \
-/home/hytop/l_evs/winch_ice_ui_demo_20261021/package/bin/run_winch_ice_ui.sh --channel 0
+./package/bin/run_winch_ice_ui.sh --channel 0
+QT_QPA_PLATFORM=offscreen ./package/bin/run_winch_ice_ui.sh \
+  --channel 0 --frames 10 --snapshot-on-finish --log-json
 ```
 
-先退出已经运行的同相机窗口。相机JSON和算法YAML位于`package/share/edgevision/configs/`；修改后停止/开始，或停下后切换通道。
+相机配置和算法 YAML 位于 `package/share/edgevision/configs/`。选择其他通道前先停止会话并核对实际设备映射。首版及 1.1 的设备登录环境、原运行位置及更多测试细节按资料提交 `e585ac7` 下的 `evs_ice_ui_实现与板端验证.md` 和 `evs_ice_ui_核验与优化.md` 查阅。
 
-修复前宿主源码为`evidence/review_20261021/ui_before_review.tar.gz`，修复前UI可执行文件为`winch_ice_ui_before_review`。旧算法和旧evs_ice_ui没有被替换。本轮运行包归档另用review后缀，原交付归档仍保留历史含义。
+<a id="ui-limits"></a>
+
+## 验证边界与后续优化
+
+- **精度。** 用真实卷扬、不同雪量、暗光、反光及遮挡样本分别标注卷扬位置和冰雪区域，核对定位与计量偏差。旧百分比和框色仅代表当时算法输出。
+- **相机与平台。** 现有证据覆盖单路 V4L2、X11 和 offscreen。其他物理通道、Wayland、eglfs、Qt6、压缩取流和不同板卡各需复核。
+- **长时间及异常恢复。** 测相机拔插和设备忙、重复启停、NPU 错误及长时间内存与温度。同步 RKNN 调用需等待返回。需要从驱动卡死恢复时由宿主评估进程级监护。
+- **快照与性能。** 当时手动 PNG 编码及落盘在 GUI 线程，慢存储会影响交互。快照文件分别写入，JSON 最后写。优化保存和拷贝时继续核对同帧身份、缓冲生命周期与坐标映射。
+
+旧二进制检查及原接入方案也可以按资料提交 `e585ac7` 查阅。源码接口、模型和板端测试结果按各自版本匹配。
