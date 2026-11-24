@@ -8,7 +8,7 @@
 #     sh ec200a_old_diag_network.sh -v       # 详细模式：额外打印最近日志 ERROR/WARNING/FATAL 明细
 #
 #   全程只读（不改任何文件、不重启进程、不发 AT 指令），可以随时在
-#   正在跑的设备上执行，不影响 dial 运行。用到的 nc/ip/python3/ping
+#   正在跑的设备上执行，不影响 dial 运行。用到的 pidof/pgrep/ip/route/python3/ping
 #   等工具缺失时会自动跳过对应检查并提示，不会报错中断。
 #
 # ==================== 怎么看输出 ====================
@@ -36,7 +36,7 @@
 #      调用），脚本里会明确标注，避免"文件不存在/不更新"被误判为故障。
 #
 
-DIAL_PROC="dial"                    # pgrep -x 精确匹配的进程名（Makefile DIAL_TARGET_EXE）
+DIAL_PROC="dial"                    # 拨号进程名（Makefile DIAL_TARGET_EXE）
 DIAL_VERSION="/tmp/dial_version"
 NET_STATUS="/tmp/network_status"    # update_network_status() 写，1=已连接 0=未连接（可靠，多处调用）
 DIAL_STATUS_INV="/tmp/dial_Status"  # 注意大写S，且语义与上面相反：0=已连接 1=未连接（data_call.c 里 system(echo) 直写）
@@ -72,6 +72,14 @@ fail() { FAIL=$((FAIL+1)); printf '[FAIL] %s\n' "$1"; }
 info() { printf '[--]   %s\n' "$1"; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+process_ids() {
+    case "$process_tool" in
+        pidof) pidof "$1" ;;
+        pgrep) pgrep -x "$1" ;;
+        *) return 2 ;;
+    esac
+}
 
 hr
 echo "open_dial 联网问题诊断脚本（单 SIM 通道版）  $(date '+%Y-%m-%d %H:%M:%S')"
@@ -123,16 +131,19 @@ if [ -n "$foreign_hits" ]; then
     exit 0
 fi
 
-# 找出当前所有 dial_*.log（按天分文件夹存放，可能跨多个文件夹）。
-# 提到最前面统一算一次，第0节(模组固件信息)和第4/7节(PDP接口/故障日志)都要用，
-# 避免同样的 find 跑两遍。
-# 注意：不能用 `find ... | xargs ls -t`——find 空结果时 xargs 仍会跑一次无参数的
-# `ls -t`，那样会退化成列出当前目录，把无关文件误当成日志（已踩坑验证过）。
-log_candidates=$(find "$LOG_ROOT" -name 'dial_*.log' 2>/dev/null)
-last_pdp_log=""
-if [ -n "$log_candidates" ]; then
-    last_pdp_log=$(ls -t $log_candidates 2>/dev/null | head -1)
-fi
+# 按修改时间从旧到新列出日志。拨号日志按日期命名，每行一个路径。
+# 仅用换行拆分，并关闭通配符展开，以保留目录中的空格和方括号。
+log_paths=$(find "$LOG_ROOT" -type f -name 'dial_*.log' 2>/dev/null)
+fw_logs=$(
+    IFS='
+'
+    set -f
+    set -- $log_paths
+    if [ "$#" -gt 0 ]; then
+        ls -1tr -- "$@" 2>/dev/null
+    fi
+)
+last_pdp_log=$(printf '%s\n' "$fw_logs" | tail -n 1)
 
 # ------------------------------------------------------------------
 # 版本号解析 + 比较：本仓库从 2023-03（首次提交）到 2025-12（3级恢复重构 e92733c）
@@ -142,41 +153,47 @@ fi
 # 若设备跑的是这些节点之前的老固件，第7节里"日志中无 [FATAL]/[ALARM]"这类判断
 # 不能证明"健康"，只能说明"这个版本还没有这个诊断能力"——必须先弄清楚实际
 # 版本号再解读，本节以下就是做这件事。
-# 版本文件格式也变过：v1.27.0（977f204）之前是两段式 "Version: X.YY"，之后
-# 才是三段式 "Version: X.YY.Z"，下面解析函数对两种格式都兼容（缺 patch 按0算）。
+# 版本文件支持旧版 Version: X.YY[.Z] 和 dial_ec200a_X.YY.Z_patch 一类格式。
+# 缺 patch 按 0 比较，格式未知时跳过基于版本的能力判断。
 # ------------------------------------------------------------------
 version_ge() {
-    # 粗略数值比较，缺 patch 段按0处理；非数字/解析失败时返回失败（不下结论）
-    v1=$(echo "$1" | awk -F. '{ if (NF>=2) printf "%d%03d%03d", $1+0,$2+0,$3+0 }' 2>/dev/null)
-    v2=$(echo "$2" | awk -F. '{ if (NF>=2) printf "%d%03d%03d", $1+0,$2+0,$3+0 }' 2>/dev/null)
-    [ -n "$v1" ] && [ -n "$v2" ] && [ "$v1" -ge "$v2" ] 2>/dev/null
+    awk -v actual="$1" -v minimum="$2" 'BEGIN {
+        sub(/^Version:[[:blank:]]*/, "", actual)
+        if (actual ~ /^dial_[a-zA-Z0-9_-]+_[0-9]+\.[0-9]+(\.[0-9]+)?(_[a-zA-Z0-9_-]+)?$/) {
+            sub(/^dial_[a-zA-Z0-9_-]+_/, "", actual)
+            sub(/_[a-zA-Z0-9_-]+$/, "", actual)
+        }
+        if (actual !~ /^[0-9]+\.[0-9]+(\.[0-9]+)?$/)
+            exit 1
+        split(actual, version, "[.]")
+        split(minimum, required, "[.]")
+        for (i = 1; i <= 3; i++) {
+            if (version[i] + 0 != required[i] + 0)
+                exit (version[i] + 0 < required[i] + 0)
+        }
+        exit 0
+    }'
 }
 
-dial_ver_num=""
 has_l123_recovery=""      # v1.26+：3级恢复机制 + HEARTBEAT/ALARM/RECOVERY 日志tag
 has_fatal_tag=""          # v1.27.1+：[FATAL] SDK崩溃诊断
-has_diag_snapshot=""      # v1.27.7+：diag.c 故障快照 + CP dump
+has_cp_dump_support=""    # v1.27.7+：启动时尝试 bind mount 以保留 CP dump
 has_ap_cp_fw=""           # v1.27.5+：AT*ZCGMR/AT*CGMR 的 AP/CP 固件打印（d0bb476）
 
 sec "0. 版本信息"
 if [ -f "$DIAL_VERSION" ]; then
     dial_ver=$(cat "$DIAL_VERSION" 2>/dev/null | tr -d '\r\n')
-    dial_ver_num=$(echo "$dial_ver" | sed -n 's/^Version: *//p')
-    [ -z "$dial_ver_num" ] && dial_ver_num="$dial_ver"
     info "当前运行版本: $dial_ver"
-    if version_ge "$dial_ver_num" "1.26.0"; then
+    if version_ge "$dial_ver" "1.26.0"; then
         has_l123_recovery=1
     else
-        warn "版本号解析为 '$dial_ver_num'，低于/无法确认 v1.26 —— 本仓库 v1.26（2025-12-11 e92733c）才引入 L1/L2/L3 分级恢复及 [HEARTBEAT]/[ALARM]/[RECOVERY Lx] 日志tag，这之前的固件完全没有分级恢复机制，第7节相关判断会自动降级为'无法确认'而不是'正常'"
+        warn "根据版本号 '$dial_ver'，无法确认设备达到 v1.26（2025-12-11 e92733c）引入的 L1/L2/L3 分级恢复和相应日志能力"
     fi
-    version_ge "$dial_ver_num" "1.27.1" && has_fatal_tag=1
-    version_ge "$dial_ver_num" "1.27.7" && has_diag_snapshot=1
-    version_ge "$dial_ver_num" "1.27.5" && has_ap_cp_fw=1
+    version_ge "$dial_ver" "1.27.1" && has_fatal_tag=1
+    version_ge "$dial_ver" "1.27.7" && has_cp_dump_support=1
+    version_ge "$dial_ver" "1.27.5" && has_ap_cp_fw=1
     if [ -n "$has_l123_recovery" ] && [ -z "$has_fatal_tag" ]; then
         info "版本低于 v1.27.1 —— 该版本才加 [FATAL] SDK服务崩溃诊断，此前版本没有这个 tag，不代表没发生过 SDK 崩溃"
-    fi
-    if [ -n "$has_l123_recovery" ] && [ -z "$has_diag_snapshot" ]; then
-        info "版本低于 v1.27.7 —— 该版本才加故障快照(dmesg/logcat)和 CP dump bind mount，此前版本第7节相关目录检查不适用"
     fi
 else
     warn "$DIAL_VERSION 不存在 —— dial 从未成功启动写过版本文件（main.c 启动时写一次），可能刚烧录还没首次运行，或该文件被清理过。版本号未知，本脚本无法判断当前固件是否具备下面依赖的日志诊断能力，第7节相关'正常'判断请谨慎参考"
@@ -192,15 +209,21 @@ fi
 # AP_FW(AT*ZCGMR)/CP_FW(AT*CGMR) 是 v1.27.5（d0bb476，2026-05-27）才加的，
 # 用现有 version_ge 机制能精确门控；FW/SUB 引入时版本号未同步变化（同属 v1.26
 # 标签内的多次提交），无法用版本号精确门控，只能给出大致时间点提示。
-if [ -n "$log_candidates" ]; then
-    fw_logs=$(ls -tr $log_candidates 2>/dev/null)
-    imei_line=$(grep -h '\[INIT\] IMEI:' $fw_logs 2>/dev/null | tail -1)
-    fw_line=$(grep -h '\[INIT\] FW:' $fw_logs 2>/dev/null | tail -1)
-    sub_line=$(grep -h '\[INIT\] SUB:' $fw_logs 2>/dev/null | tail -1)
-    apfw_line=$(grep -h '\[INIT\] AP_FW:' $fw_logs 2>/dev/null | tail -1)
-    cpfw_line=$(grep -h '\[INIT\] CP_FW:' $fw_logs 2>/dev/null | tail -1)
-    imsi_line=$(grep -h '\[INIT\] IMSI:' $fw_logs 2>/dev/null | tail -1)
-    nwmode_line=$(grep -h '\[INIT\] NW mode:' $fw_logs 2>/dev/null | tail -1)
+if [ -n "$fw_logs" ]; then
+    fw_lines=$(
+        IFS='
+'
+        set -f
+        set -- $fw_logs
+        grep -hE '\[INIT\] (IMEI|FW|SUB|AP_FW|CP_FW|IMSI|NW mode):' "$@" 2>/dev/null
+    )
+    imei_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] IMEI:' | tail -n 1)
+    fw_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] FW:' | tail -n 1)
+    sub_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] SUB:' | tail -n 1)
+    apfw_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] AP_FW:' | tail -n 1)
+    cpfw_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] CP_FW:' | tail -n 1)
+    imsi_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] IMSI:' | tail -n 1)
+    nwmode_line=$(printf '%s\n' "$fw_lines" | grep '\[INIT\] NW mode:' | tail -n 1)
 
     if [ -n "$fw_line" ] || [ -n "$sub_line" ] || [ -n "$imei_line" ]; then
         info "模组固件信息（来自 dial 最近一次进程启动时的打印，可能是历史日志，不一定是今天）："
@@ -229,27 +252,40 @@ fi
 sec "1. 进程存活"
 # ------------------------------------------------------------------
 
-dial_pids=$(pgrep -x "$DIAL_PROC" 2>/dev/null)
-dial_cnt=$(echo "$dial_pids" | grep -c '[0-9]')
-if [ -z "$dial_pids" ]; then
-    fail "dial 进程未运行（pgrep -x $DIAL_PROC 无结果）—— 联网功能完全停摆，需要外部机制拉起（本仓库内无看门狗脚本，拉起由仓库之外的 start_prog/init 机制负责）"
-elif [ "$dial_cnt" -gt 1 ]; then
-    warn "检测到 $dial_cnt 个 dial 进程同时存在 (pid: $(echo $dial_pids | tr '\n' ' ')) —— main.c 启动时用 pgrep -x dial 计数>=2 才拒绝启动，理论上不该出现多实例，出现说明该检查被绕过或存在竞态"
-else
-    ok "dial 进程正常运行 (pid=$dial_pids)"
+process_tool=""
+if have pidof; then
+    process_tool=pidof
+elif have pgrep; then
+    process_tool=pgrep
 fi
 
-if have pgrep; then
-    if pgrep -x ql_rild >/dev/null 2>&1; then
-        ok "ql_rild 运行中"
-    else
-        warn "ql_rild 未检测到 —— 注意：main.c 里检查/拉起 ql_rild 的代码整段被 #if 0 编译期禁用（main.c:349-370），当前版本 dial 实际上完全不会去检测或拉起 ql_rild，缺失也不会被自动处理，需要外部机制介入"
-    fi
-    if pgrep -x ql_netd >/dev/null 2>&1; then
-        ok "ql_netd 运行中"
-    else
-        warn "ql_netd 未检测到 —— restart_ql_netd()（misc.c）虽然存在，但全仓库没有任何调用点，当前版本 dial 同样不会自动拉起它"
-    fi
+if [ -n "$process_tool" ]; then
+    dial_pids=$(process_ids "$DIAL_PROC" 2>/dev/null)
+    case "$?" in
+        0)
+            dial_cnt=$(printf '%s\n' "$dial_pids" | wc -w)
+            if [ "$dial_cnt" -gt 1 ]; then
+                warn "检测到 $dial_cnt 个 dial 进程同时存在 (pid: $(printf '%s' "$dial_pids" | tr '\n' ' '))"
+            elif [ "$dial_cnt" -eq 1 ]; then
+                ok "dial 进程正常运行 (pid=$dial_pids)"
+            else
+                info "$process_tool 未返回 dial 的 PID，无法确认进程状态"
+            fi
+            ;;
+        1) fail "dial 进程未运行（$process_tool 未找到 $DIAL_PROC），请核对 start_prog/init 拉起记录" ;;
+        *) info "$process_tool 查询失败，跳过 dial 进程检查" ;;
+    esac
+
+    for service in ql_rild ql_netd; do
+        process_ids "$service" >/dev/null 2>&1
+        case "$?" in
+            0) ok "$service 运行中" ;;
+            1) warn "$service 未检测到，请核对 SDK 服务和启动日志" ;;
+            *) info "$process_tool 查询失败，跳过 $service 进程检查" ;;
+        esac
+    done
+else
+    info "未找到 pidof 或 pgrep，跳过进程检查"
 fi
 
 # ------------------------------------------------------------------
@@ -358,8 +394,12 @@ pdp_if=""
 if [ -n "$last_pdp_log" ]; then
     pdp_if=$(grep -E '\[EVENT\] PDP (IPv4|IPv6):' "$last_pdp_log" 2>/dev/null | tail -1 | sed -n 's/.*IF=\([^ ]*\).*/\1/p')
 fi
-[ -z "$pdp_if" ] && pdp_if="$DEFAULT_PDP_IF"
-info "PDP 数据接口: $pdp_if（$([ -n "$last_pdp_log" ] && echo "从最近日志 IF= 字段提取" || echo "未取到日志，使用默认值 $DEFAULT_PDP_IF")）"
+if [ -n "$pdp_if" ]; then
+    info "PDP 数据接口: $pdp_if（从最近日志 IF= 字段提取）"
+else
+    pdp_if="$DEFAULT_PDP_IF"
+    info "PDP 数据接口: $pdp_if（未从日志取到接口名，使用默认值）"
+fi
 
 if have ip; then
     if ip link show "$pdp_if" >/dev/null 2>&1; then
@@ -376,12 +416,16 @@ else
     info "无 ip 命令，跳过接口 IP 检查"
 fi
 
-if have ip; then
-    defroute=$(ip route show default 2>/dev/null)
-else
-    defroute=$(route -n 2>/dev/null | grep '^0.0.0.0')
+route_checked=0
+if have ip && defroute=$(ip route show default 2>/dev/null); then
+    route_checked=1
+elif have route && route_table=$(route -n 2>/dev/null); then
+    defroute=$(printf '%s\n' "$route_table" | grep '^0\.0\.0\.0[[:space:]]')
+    route_checked=1
 fi
-if [ -z "$defroute" ]; then
+if [ "$route_checked" -eq 0 ]; then
+    info "路由查询工具缺失或查询失败，跳过默认路由检查"
+elif [ -z "$defroute" ]; then
     fail "没有默认路由 —— dial 用 'ip route add default dev <if>' 方式加路由（非 via 网关方式，NOARP 接口语义），未加上说明拨号流程未走完或加路由失败"
 else
     ok "默认路由存在: $defroute"
@@ -503,28 +547,29 @@ else
     info "$LOG_ROOT 下未找到 dial_*.log，跳过日志分析"
 fi
 
-if [ -d "$DIAG_SNAP_DIR" ]; then
-    snap_cnt=$(ls "$DIAG_SNAP_DIR" 2>/dev/null | grep -c '.')
-    if [ "$snap_cnt" -gt 0 ] 2>/dev/null; then
-        info "$DIAG_SNAP_DIR 下有 $snap_cnt 个故障诊断快照文件（dmesg/logcat，故障/恢复各触发一次）—— 有历史故障发生过，具体次数/时间点看文件名时间戳"
-    fi
-elif [ -n "$has_diag_snapshot" ]; then
-    info "$DIAG_SNAP_DIR 不存在 —— 尚未触发过故障快照（首次断网确认时才会创建）"
+snap_cnt=0
+for snap_file in "$DIAG_SNAP_DIR"/dmesg_*.log "$DIAG_SNAP_DIR"/logcat_*.log; do
+    [ -f "$snap_file" ] && snap_cnt=$((snap_cnt+1))
+done
+if [ "$snap_cnt" -gt 0 ]; then
+    info "$DIAG_SNAP_DIR 下有 $snap_cnt 个故障诊断快照文件，具体时间点看文件名时间戳"
 else
-    info "$DIAG_SNAP_DIR 不存在，但当前版本可能低于 v1.27.7（该版本才加 diag.c 故障快照能力）—— 目录不存在可能只是这个版本压根没有这个功能，不代表从未故障"
+    info "$DIAG_SNAP_DIR 下未找到 dmesg/logcat 快照，请核对固件采集开关和 SD 卡状态"
 fi
 
 if [ -d "$CP_DUMP_DIR" ]; then
-    dump_cnt=$(ls "$CP_DUMP_DIR" 2>/dev/null | grep -c '.')
-    if [ "$dump_cnt" -gt 0 ] 2>/dev/null; then
-        fail "$CP_DUMP_DIR 下有 $dump_cnt 个 CP dump 文件 —— 说明协议栈(CP)发生过崩溃重启，这是比软件状态机更底层的问题，建议连同 diag.sdl 一起提交给移远分析"
+    if ! dump_entries=$(ls -1 "$CP_DUMP_DIR" 2>/dev/null); then
+        info "无法读取 $CP_DUMP_DIR，跳过 CP dump 检查"
+    elif [ -n "$dump_entries" ]; then
+        dump_cnt=$(printf '%s\n' "$dump_entries" | wc -l)
+        fail "$CP_DUMP_DIR 下有 $dump_cnt 条留存的 CP dump 记录，请结合时间戳和 diag.sdl 分析"
     else
-        ok "$CP_DUMP_DIR 存在但为空 —— bind mount 已建立，未发生过 CP dump"
+        info "$CP_DUMP_DIR 当前目录为空，请结合挂载状态和诊断日志核对历史情况"
     fi
-elif [ -n "$has_diag_snapshot" ]; then
-    info "$CP_DUMP_DIR 不存在 —— 可能是 /media/sdcard 不可用导致 bind mount 未建立（setup_cp_dump_capture 会跳过），也可能确实从未发生过 CP dump"
+elif [ -n "$has_cp_dump_support" ]; then
+    info "$CP_DUMP_DIR 不存在，请核对 /sdcard 挂载状态及启动时的 [CPDUMP] 日志"
 else
-    info "$CP_DUMP_DIR 不存在，当前版本可能低于 v1.27.7（该版本才加 CP dump bind mount 能力，此前 /sdcard 不会被绑定到 SD 卡，CP dump 发生了也留不下来）—— 这个检查在老版本上天然拿不到数据，不代表没发生过 CP dump"
+    info "$CP_DUMP_DIR 不存在，当前版本的 CP dump 持久化能力尚未确认"
 fi
 
 # ------------------------------------------------------------------

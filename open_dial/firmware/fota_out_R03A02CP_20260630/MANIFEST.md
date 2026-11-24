@@ -46,7 +46,7 @@
 **不含 OBM**(TLoader/tim_falcon)：quectel_AB_OTA.blf 的 OTA 镜像表不列 OBM，故 FOTA 不更新 OBM。
 
 ## 三、外部来源路径（可追溯）
-- 底座出货包：`md/firmware/image_ec200a_ytl_Vbox_HT_eletric_B0608014916_SY0007751CV_20260612/`（R02A04 + 我方 dial rootfs）
+- 底座出货包：[2026-06-12 R02A04 ZIP](../image_ec200a_ytl_Vbox_HT_eletric_B0608014916_SY0007751CV_20260612.zip)（解压后取得 R02A04 全套镜像，含我方 dial rootfs）
 - R03A02 CP 源：`SDK/EC200A/ASR_CP_DUMP_FIRMWARE/EC200ACNTAR03A02M2G_OCPU/update/`（ARBEL/MSA/RFPLUGIN）
 - blf：`SDK/EC200A/ql-ol-extsdk-ec200acntar02a04m2g_ocpu/tools/fota/`（quectel_AB_OTA.blf + standard_AB.blf，实测匹配真机分区）
 - 打包工具：`SDK/EC200A/ql-ol-extsdk-ec200acntar03a02m2g_ocpu/tools/fota/`（tim_builder/mkotafbf，拷出使用，未改 SDK）

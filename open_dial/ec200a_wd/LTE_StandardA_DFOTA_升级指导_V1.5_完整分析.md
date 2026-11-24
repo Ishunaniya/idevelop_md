@@ -1,6 +1,6 @@
 # LTE Standard(A) 系列 DFOTA 升级指导 V1.5 — 完整分析
 
-> **原始文档**：仓库根目录的 `Quectel_LTE_Standard(A)系列_DFOTA_升级指导_V1.5.pdf`  
+> **原始文档**：[Quectel LTE Standard(A) 系列 DFOTA 升级指导 V1.5](<../ec200a_pdf/Quectel_LTE_Standard(A)系列_DFOTA_升级指导_V1.5.pdf>)
 > **文档版本 / 日期**：V1.5 / 2026-02-25  
 > **文档状态**：受控文件  
 > **覆盖范围**：DFOTA 与 MiniFOTA 的适用范围、升级流程、`AT+QFOTADL` 用法、URC、故障恢复和结果码  
