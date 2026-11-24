@@ -1665,13 +1665,13 @@ CI约定使用带 `edgevision` 标签的shell runner。机器须预装cmake、C+
 
 ### 8.7 历史测试与板端记录的使用限制
 
-旧基线 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，不能转写为当前 `6aaf99e` 的实测保证。
+旧基线 `e3e86d9` 的mock共享6/6、纯静态4/4，`d6b63ba` 的OpenCV／CLI／模型回归，以及更早设备帧率和UI取证，均属于旧架构。当前测试、输入、库名、模型路径、日志和业务接口已变化，这些结果适用于各自的源码提交及设备配置。
 
 d24c481的OpenCV全量构建曾在CalibrationSet测试链接处失败，原4项子集3通过、冰雪失败；随后a0aa869已修复测试装配并将标定纳入CTest；b88b8bd时仍有的冰雪候选断言现也已修复。该旧失败不再作为现存构建阻断。
 
-本地交付归档 `edgevision-winch_snow-20261117.zip` 内的源码仍声明旧 `evs::winch_snow::Detector`，其示例内含 `libwinch_snow.so.2.0.0.0` 和 `models/winch_model.rknn`。本版 SDK 和示例使用新类、SONAME 3 与 `winch_model_v1.rknn`。该归档作为历史交付件使用。[2026-11-17 交付归档](../releases/edgevision-winch_snow-20261117.zip)
+2026-11-17 的交付归档声明旧 `evs::winch_snow::Detector`，其示例内含 `libwinch_snow.so.2.0.0.0` 和 `models/winch_model.rknn`。本版 SDK 和示例使用新类、SONAME 3 与 `winch_model_v1.rknn`。旧交付件可在资料提交 `7c03819` 下查阅，路径为 `edgevision/releases/edgevision-winch_snow-20261117.zip`。
 
-本报告保留历史基线和变更对照以解释迁移；旧截图、Base64架构图、过时命令及逐次历史结果不再置于现行实现正文。旧SDK和 `archives/` 可用于历史追溯，不能作为本提交二进制。若需重用旧结论，必须同时复核提交、模型SHA、设备、runtime、预处理与宿主版本。
+本报告保留历史基线和变更对照以解释迁移；旧截图、Base64架构图、过时命令及逐次历史结果不再置于现行实现正文。旧 SDK、快照和核验证据可从资料提交 `7c03819` 追溯。若需重用旧结论，必须同时复核提交、模型SHA、设备、runtime、预处理与宿主版本。
 
 <a id="117-业务共享库的链接与部署"></a>
 <a id="sub-8-8"></a>
