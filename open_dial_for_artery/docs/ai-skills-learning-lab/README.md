@@ -4,10 +4,12 @@
 
 练习主题：给 `/tmp/dial_status` 的 `[dial]` 节模拟增加 `last_transition_reason` 字段，使运维人员能知道当前状态是因何发生最近一次状态机跳转。
 
+工具入门和操作示例见 [AI 编程 Skills 使用文档](AI编程Skills使用文档_v2.docx)。
+
 ## 使用顺序
 
-1. 先读 `openspec-draft/proposal.md`、`specs/dial-status-transition-reason.md`、`design.md` 和 `tasks.md`。将它们当作一次 `/opsx:explore`、`/opsx:propose` 后的人工审阅材料；不要先看实施方案就写代码。
-2. 在 `matt-pocock-draft/CONTEXT.md` 中核对术语，再读 ADR、Spec 和 Tickets。这模拟 `/grill-with-docs → /to-spec → /to-tickets`。
+1. 先读 [提案](openspec-draft/proposal.md)、[规格](openspec-draft/specs/dial-status-transition-reason.md)、[设计](openspec-draft/design.md)和[任务](openspec-draft/tasks.md)。将它们当作一次 `/opsx:explore`、`/opsx:propose` 后的人工审阅材料。不要先看实施方案就写代码。
+2. 在 [CONTEXT](matt-pocock-draft/CONTEXT.md) 中核对术语，再读 [ADR](matt-pocock-draft/docs/adr/0001-transition-reason-is-ephemeral.md)、[Spec](matt-pocock-draft/spec.md) 和 [Tickets](matt-pocock-draft/tickets.md)。这模拟 `/grill-with-docs → /to-spec → /to-tickets`。
 3. 用 `fixtures/` 中的场景先写下你期望的失败验证，再对照 `test-plan.md` 判断验证是否覆盖规格。
 4. 填写 `review-checklist.md`，分别完成规格符合度和代码质量两条评审轴。
 5. 最后阅读 `retrospective-template.md`，决定哪些步骤值得进入团队日常流程。

@@ -1,3 +1,0 @@
-mkdir -p build/x64/core
-x86_64-w64-mingw32-g++ -Isrc/core -Isrc/app -Isrc/presentation -Isrc/win32 -Ithird_party/miniz -I. -std=c++17 -O2 -Wall -Wextra -municode -finput-charset=UTF-8 -fexec-charset=UTF-8 -fwide-exec-charset=UTF-16LE -MMD -MP -c src/core/log_analysis.cpp -o build/x64/core/log_analysis.o
-x86_64-w64-mingw32-g++ -Isrc/core -Isrc/app -Isrc/presentation -Isrc/win32 -Ithird_party/miniz -I. -std=c++17 -O2 -Wall -Wextra -municode -finput-charset=UTF-8 -fexec-charset=UTF-8 -fwide-exec-charset=UTF-16LE -MMD -MP -c src/core/log_parser.cpp -o build/x64/core/log_parser.o

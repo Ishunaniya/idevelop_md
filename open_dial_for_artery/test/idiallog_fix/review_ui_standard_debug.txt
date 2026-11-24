@@ -1,4 +1,0 @@
-detail: 
-detail visibility: visible
-X connection to :99 broken (explicit kill or server shutdown).
-X connection to :99 broken (explicit kill or server shutdown).

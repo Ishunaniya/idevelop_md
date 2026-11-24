@@ -1,3 +1,0 @@
-wine: Read access denied for device L"\\??\\Z:\\", FS volume label and serial are not available.
-wine: Read access denied for device L"\\??\\Z:\\", FS volume label and serial are not available.
-X connection to :100 broken (explicit kill or server shutdown).

@@ -1,0 +1,3 @@
+# Preserve the original Windows exports, including their line endings.
+artery_report.md -text whitespace=cr-at-eol,-blank-at-eof
+artery_report.html -text whitespace=cr-at-eol,-blank-at-eof
