@@ -300,5 +300,5 @@ Claude 会话 `74a88fe3-3b82-4de4-86ec-44f61b8b2fb1`（2026-07-14）核对过 EC
 - SIM 注册诊断边界：`CHANGELOG.md` 的 EC200A 1.31.11、EG25/AG35 2026-08-17 条目。
 - RK3506J USB/唤醒/保留网络：`f1e746ba` 至 `7ba96ceb`（2026-09-09~15）及对应 `rk3506j/{device,at,startup,dial,nw,service}/`。
 - 可访问的会话语料位于 Claude Code 项目目录 `/home/tronlong/.claude/projects/-home-tronlong-lyp-code-rtms-sdk-apps-modem-mng/` 与 Codex 会话目录 `/home/tronlong/.codex/sessions/`（另有 `/home/tronlong/.codex/history.jsonl` 索引）。精确工作区筛选得到 32 份 Claude transcript 和 48 个 Codex session；本文没有逐篇复核全部记录，因此不能称会话分析穷尽。文中案例 ID 用于追溯；团队复核以本文所列仓库证据和对应原始设备日志为准。
-- Claude 会话 `f7d74113-a52f-4831-9b74-9c8e5593ba62`（EG25 COPS/德国漫游）是“先纠正过结论”的典型：日志截图观察到 `+COPS: 1`、`+CSQ:99,99`，只能证明截图时手动模式且信号无效/未驻网，不能证明谁设置了 COPS、也不能单独证明根因；国内受控复现与海外灰度需分别标注。相关回归/提测材料曾位于被忽略的 `md/`，历史会话称其可能被清理；长期交接资料应进入受版本控制的路径（本文即为仓库根目录文件）。
+- Claude 会话 `f7d74113-a52f-4831-9b74-9c8e5593ba62`（EG25 COPS/德国漫游）是“先纠正过结论”的典型：日志截图观察到 `+COPS: 1`、`+CSQ:99,99`，只能证明截图时手动模式且信号无效/未驻网，不能证明谁设置了 COPS、也不能单独证明根因；国内受控复现与海外灰度需分别标注。相关回归/提测材料曾位于被忽略的 `md/`，历史会话称其可能被清理；长期交接资料应进入受版本控制的路径，本文存放在资料目录的 `docs/guides/`。
 - 其它可定位主题：Claude `74a88fe3…`（EC200A 初始化失败）、`c789a22d…`（手动选网转自动）、`19f57a42…`（AG35 灯态）、`f75cc2f1…`（AG35 漫游选网）、`1dc33c4b…`（升级后实体卡驻网）、`e2adc4be…`（EG25 诊断脚本）、`63dac961…`（日志工具）、`2f4469dc…`（PLMN/operator 字段）。本轮只抽取并交叉核对了其中与平台边界、COPS、SIM 发布、恢复策略相关的内容；其它主题不据标题推断结论。

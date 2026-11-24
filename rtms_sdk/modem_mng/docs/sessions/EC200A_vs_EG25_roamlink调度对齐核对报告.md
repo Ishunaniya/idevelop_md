@@ -16,7 +16,7 @@
 
 依据的两条硬事实：
 
-1. Roamlink 功能于 v1.31.0 提测时在 **EG25 / EC200A 双平台一起集成**（见《提测变更记录_modem_mng_v1.31_roamlink.md》第 35、325 行），底层 `roamlink/roamlink.c`、`roamlink.h` 为两平台共用。
+1. Roamlink 功能于 v1.31.0 提测时在 **EG25 / EC200A 双平台一起集成**（见[提测变更记录](../../test/提测变更记录_modem_mng_v1.31_roamlink.md)第 35、325 行），底层 `roamlink/roamlink.c`、`roamlink.h` 为两平台共用。
 2. 提测基线 `9b9dc05c` 之后的 4 个提交（`93fc716b` / `bd015202` / `58ddaac1` / `b1b5516c`）**全部是 EG25 专属**，一行未触及 `dialer_ec200a.cpp`、`ec200a/`；共享的 `roamlink.c` 提测后也再未改动。且这 4 个提交对 `eg25/dial/dial.c` 的改动中**几乎没有 roamlink 调度的实质改动**，多为通用拨号/SIM/APN/nw 的 bugfix。
 
 ---

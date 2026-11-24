@@ -161,6 +161,6 @@ AT → ATE0 → AT+CMEE=2 → ATI / AT+CGMR
 
 ## 原始资料
 
-- [原始 PDF：EG912-at.pdf](EG912-at.pdf)
+- [原始 PDF：EG912-at.pdf](../pdf/EG912-at.pdf)
 - 原手册逻辑页 1–167，PDF 物理页 168 页。
 - 需要精确参数值、完整 QoS 表、完整 CME/CMS 表、URC 逐条格式或字符集转换时，按本索引回查 PDF；不要依据摘要猜测。
