@@ -6070,7 +6070,7 @@
     "RSV11"
   ],
   "rechecked_at": "2026-11-02",
-  "rechecked_source_root": "/tmp/jinke_windows_review",
+  "rechecked_source_root": "D:\\Work\\Everyday\\1Aproblem\\Jinke_Zhuanji",
   "validation_2026_11_02": {
     "result": "PASS",
     "selected_files_rehashed": 26,
