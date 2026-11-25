@@ -127,7 +127,7 @@ cmake -S "$src" -B "$build_dir" \
 
 ## 按任务打开的参考资料
 
-- **IPC 联调**时打开工作区 [WORKMETER_IPC.md](WORKMETER_IPC.md)，结合 `handle_workmeter_msg()` 和 `add_workmeter_to_dtp()` 复核当前实现。
-- **历史分析**时打开工作区 [stub-sany-forklift分析报告.md](stub-sany-forklift分析报告.md)。其中有旧版函数和流程分析，遇到周期、点表、锁机或构建细节以当前源码为依据。
-- **SKES 的 CAN 范围**相关任务打开工作区 [skes_dataengine_can_analysis.md](skes_dataengine_can_analysis.md)。其中表格使用另一个点表文件，核对本仓库规则时使用当前的 `Pointsheet_info1.json`。
+- **IPC 联调**时打开工作区 [工时里程 IPC 说明](docs/WORKMETER_IPC.md)，结合 `handle_workmeter_msg()` 和 `add_workmeter_to_dtp()` 复核当前实现。
+- **历史分析**时打开工作区 [源码分析报告](docs/stub-sany-forklift分析报告.md)。其中有旧版函数和流程分析，遇到周期、点表、锁机或构建细节以当前源码为依据。
+- **SKES 的 CAN 范围**相关任务打开工作区 [SKES CAN 报文分析](docs/skes_dataengine_can_analysis.md)。其中表格使用另一个点表文件，核对本仓库规则时使用当前的 `Pointsheet_info1.json`。
 - **TCP 对端或固件构建**相关任务可从本机 SDK 的 [io_mng.h](/home/tronlong/lyp/code/rtms_sdk/apps/io_mng/src/io_mng/io_mng.h)、[SCP 适配器配置](/home/tronlong/lyp/code/rootcloud-stp-sdk/erk-plugins/plugins/scp-adapter/plugin.json)、[DTP 适配器配置](/home/tronlong/lyp/code/rootcloud-stp-sdk/erk-plugins/plugins/dtp-adapter/plugin.json) 及 [SDK 构建说明](/home/tronlong/lyp/code/rootcloud-stp-sdk/README.md) 追踪，再确认目标固件使用的版本。
