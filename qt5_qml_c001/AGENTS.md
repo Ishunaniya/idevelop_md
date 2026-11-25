@@ -1,18 +1,18 @@
 # qt5_qml_c001 项目初始化与工作指引
 
-核验日期：2026-09-30（Asia/Shanghai）。本文件根据当前源码、Git 信息及实际检查编写；详细分析见 [项目源码说明](source-overview.md)，命令结果与限制见 [核验记录](verification.md)。
+核验日期：2026-09-30（Asia/Shanghai）。本文件根据当前源码、Git 信息及实际检查编写；详细分析见 [项目源码说明](source-overview.md)，命令结果与限制见 [核验记录](references/verification.md)。
 
 ## 目录与阅读顺序
 
-当前目录保留三个 Markdown、`references/` 中一份 HMI 设计说明书，以及 `diagrams/` 中三张流程图的 PNG/SVG 静态副本。日常先读 `source-overview.md`；排查设备异常时进入其中的 D01～D15；核对检查结果与验证边界时读 `verification.md`。主报告内的流程图使用 Mermaid。
+日常先读根目录的 [项目源码说明](source-overview.md)。排查设备异常时进入 D01～D15。核验记录、HMI 设计说明书与流程图静态副本集中在 `references/`。主报告内的流程图使用 Mermaid。
 
 | 内容 | 用途 |
 | --- | --- |
 | [项目源码说明](source-overview.md) | 主文档：架构、模块、技术名词，以及 [设备故障排查 D01～D15](source-overview.md#device-troubleshooting) |
 | 本文件 `AGENTS.md` | `/init` 对应的项目位置、Git、用途、构建和开发指引 |
-| [核验记录](verification.md) | 已做检查、原始结果、差异及尚未实机验证的范围 |
+| [核验记录](references/verification.md) | 已做检查、原始结果、差异及尚未实机验证的范围 |
 | [HMI 设计说明书](references/tpad-hmi-design.docx) | 设计参考资料；尚未与源码进行需求一致性审查 |
-| [diagrams/](diagrams/) | 六个流程图静态副本：三张图各有 PNG/SVG；主报告不再嵌入这些图片 |
+| [流程图静态副本](references/diagrams/) | 三张流程图，各有 PNG 和 SVG |
 
 2026-10-02 补充了阅读导航、流程图和设备排查。故障内容直接加入现有主文档，没有另拆顶层手册。2026-10-13 将主报告中的三张流程图改为 Mermaid，不再由 Markdown 直接显示静态图片。生成脚本和核验附件已删除。2026-10-26 将文档与附件路径统一为英文，静态图移至 `diagrams/`；主文档保持完整，未拆分。目录命名使用小写英文和连字符，`AGENTS.md` 保留约定名称。
 
@@ -32,7 +32,7 @@
 | 程序类型 | 面向 RK3576 嵌入式 Linux 的 Qt5/QML 车载界面程序；README 称其为“360 环视主程序” |
 | 主要用途 | 摄像头画面显示、外部环视结果显示、检测框与告警状态展示、标定与配置管理、网络与存储状态展示、升级准备及板端启动脚本 |
 
-依据：[README](/home/tronlong/lyp/code/qt5_qml_c001/README.md)、[程序入口](/home/tronlong/lyp/code/qt5_qml_c001/src/main.cpp:246)、[主界面](/home/tronlong/lyp/code/qt5_qml_c001/qml/MainPage.qml)及 [核验记录](verification.md) 中的历史检查结果。
+依据：[README](/home/tronlong/lyp/code/qt5_qml_c001/README.md)、[程序入口](/home/tronlong/lyp/code/qt5_qml_c001/src/main.cpp:246)、[主界面](/home/tronlong/lyp/code/qt5_qml_c001/qml/MainPage.qml)及 [核验记录](references/verification.md) 中的历史检查结果。
 
 当前模板包含 6 路摄像头。入口为 0～3 路绑定 QML 视频控件，为启用的 4 路及以上通道调用后台采集。检测框协议只定义 4 路，拍照 IPC 也只接受 0～3 路，不能把不同模块都概括为“支持 6 路”。
 
@@ -139,4 +139,4 @@ ASan 配置为 `qt5_qml_c001_asan.pro`，包含主 `.pro` 并追加 AddressSanit
 5. `NetStatusPoller` 将外部 `network_online` 映射为界面的服务器在线文字；本对象未自行验证业务服务器会话。
 6. 升级启动脚本引用外部升级 UI 和 S98/S99z 回滚门禁；本仓库没有完整提供这些组件，不能声明整机回滚已验证。
 
-对应证据、其他差异和未验证内容见 [核验记录](verification.md)。
+对应证据、其他差异和未验证内容见 [核验记录](references/verification.md)。

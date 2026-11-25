@@ -176,16 +176,16 @@ Error processing project file: .../tests/test_h264_shm_record.pro
 
 ## 精简记录（2026-10-03）
 
-按当时记录及用户明确要求，删除归档目录及其原 Word、日志、脚本、JSON、整理前文档副本。记录中的精简后交付为三份 Markdown 和六个 PNG/SVG 流程图文件；图片内容和路径在该轮保持不变，失效的附件引用已清理。此段保留历史处理说明，当前目录状态以 2026-10-26 整理记录为准。
+按当时记录及用户明确要求，删除归档目录及其原 Word、日志、脚本、JSON、整理前文档副本。记录中的精简后交付为三份 Markdown 和六个 PNG/SVG 流程图文件；图片内容和路径在该轮保持不变，失效的附件引用已清理。当前文件位置见下文“复核与交付文件”。
 
 本文件保留历次检查的结论与限制，原始附件已不再提供；下表中的旧证据名称只说明历史来源。
 
 ## 复核与交付文件
 
-- `AGENTS.md`：项目位置、用途、Git、技术名词、构建与开发指引。
-- [source-overview.md](source-overview.md)：架构、模块、视频/共享内存/通信、配置、标定、升级、测试与术语详解，包含完整 D01～D15 故障排查。
+- [AGENTS.md](../AGENTS.md)：项目位置、用途、Git、技术名词、构建与开发指引。
+- [source-overview.md](../source-overview.md)：架构、模块、视频/共享内存/通信、配置、标定、升级、测试与术语详解，包含完整 D01～D15 故障排查。
 - 本文件 `verification.md`：方法、历史命令结果、差异与未验证边界。
-- [references/tpad-hmi-design.docx](references/tpad-hmi-design.docx)：HMI 设计参考资料，未做需求一致性审查。
+- [tpad-hmi-design.docx](tpad-hmi-design.docx)：HMI 设计参考资料，未做需求一致性审查。
 - [diagrams/](diagrams/)：三张流程图，各保留 PNG 与 SVG。
 
 文档来源中的行号对应此次 HEAD，后续源码变更可能移动。更新文档时先确认 HEAD/分支，再按函数名复查；源码快照哈希一致只表示内容未变，不能替代重新运行动态验证。
@@ -198,7 +198,7 @@ Error processing project file: .../tests/test_h264_shm_record.pro
 
 按用户确认的方案统一使用英文路径，常用 Markdown 保留在根目录，设计参考资料放入 `references/`，流程图静态副本放入 `diagrams/`。路径映射如下；历史记录中的旧名称仅表示当时路径。
 
-| 原路径 | 当前路径 |
+| 原路径 | 2026-10-26 整理后的路径 |
 | --- | --- |
 | `项目源码说明.md` | `source-overview.md` |
 | `核验记录.md` | `verification.md` |
