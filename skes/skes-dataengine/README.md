@@ -4,7 +4,7 @@
 
 | 要做的事 | 从这里开始 |
 | --- | --- |
-| 了解架构和数据流 | [DataEngine 源码分析](architecture/vehicleDataEngine_源码分析.md) · [与 AEB2VCU 的对比](architecture/skes-aeb2vcu_vs_vehicleDataEngine_对比分析.md) |
+| 了解架构和数据流 | [2026-11-25 源码核验总览](architecture/history/2026-11-25/00_总览.md) · [历史源码分析](architecture/vehicleDataEngine_源码分析.md) · [与 AEB2VCU 的对比](architecture/skes-aeb2vcu_vs_vehicleDataEngine_对比分析.md) |
 | 对接 Qt 或查询字段 | [Qt 联调指南](interfaces/qt/Qt联调指南.md) · [接口总览](interfaces/vehicleDataEngine_接口说明.md) · [状态字段字典](interfaces/realtime_status_字段说明.md) · [JSONC 示例](interfaces/examples/realtime_status_注释示例.jsonc) |
 | 查具体 Qt 功能 | [RFID 与保养](interfaces/qt/RFID刷卡历史与保养提示.md) · [转向与回中](interfaces/qt/转向与一键回中_UI对接.md) · [BCM](interfaces/qt/BCM参数页_UI对接.md) · [高度定址](interfaces/qt/高度定址功能对接文档.md) · [下电关 SoC](interfaces/qt/下电关SoC_UI对接.md) · [踏板、控制电压与 SIM](interfaces/qt/叉车UI补充对接_保养踏板控制电压SIM与PDO.md) · [驱动与泵设置](interfaces/qt/驱动与泵设置_PDO对接.md) |
 | 在台架上验证 | [CAN 用例](validation/叉车CAN帧测试用例.md) · [PDO 用例及版本入口](validation/叉车PDO参数读写测试用例.md) |
