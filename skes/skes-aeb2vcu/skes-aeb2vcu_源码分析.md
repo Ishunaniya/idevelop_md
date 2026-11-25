@@ -42,7 +42,7 @@
 
 相对 `b28d0b8`，本模块共六个文件发生变化；`CMakeLists.txt`、测试构建文件、三个设备模板、`sep.ini`、`di_get.h` 及上述外部工具/消息库无差异。CAN 发送分支、ID、周期、位字段结构、校验算法和叉车保持逻辑的代码标记未改变，因此保留相应分析并更新行号。
 
-本文仅对应 **`skes-apps/skes-aeb2vcu/`**。知识库 `skes-dataengine/analyse/skes-aeb2vcu-分析报告.md` 的正文和结尾注明分析对象是 `skes-aeb2vcu-gj`；其中 `Gj_ack_t`、`0x4BE` 等结论不能直接用于本模块。比较历史报告时应先确认源码目录与版本，不能用名称相近代替代码一致性核对。
+本文仅对应 **`skes-apps/skes-aeb2vcu/`**。知识库 `skes-dataengine/references/aeb2vcu/skes-aeb2vcu-gj_源码分析报告.md` 的正文和结尾注明分析对象是 `skes-aeb2vcu-gj`；其中 `Gj_ack_t`、`0x4BE` 等结论不能直接用于本模块。比较历史报告时应先确认源码目录与版本，不能用名称相近代替代码一致性核对。
 
 <a id="detail-6"></a>
 ### 6. 配置、端口和构建

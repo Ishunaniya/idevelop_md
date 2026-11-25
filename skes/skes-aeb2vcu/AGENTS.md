@@ -4,7 +4,7 @@
 
 - Git 仓库根目录：`/home/tronlong/lyp/code/skes`；项目源码目录：`skes-apps/skes-aeb2vcu`。仓库顶层 `CMakeLists.txt` 进入 `skes-apps/`，后者通过 `add_subdirectory(skes-aeb2vcu)` 纳入构建。本文档存放在独立的知识库目录，不参与程序构建。
 - 本次核验日期为 2026-10-18，源码 Git 分支为 `main_ui`，跟踪 `origin/main_ui`，HEAD 为 `3278128`；本模块相对 HEAD 无本地差异。分支名表示当前工作树的代码版本线，不是设备型号或程序配置项；切换分支后应核对功能、配置和端口。
-- 本目录分析对应 `skes-apps/skes-aeb2vcu/`。知识库 `skes-dataengine/analyse/skes-aeb2vcu-分析报告.md` 注明分析对象为 `skes-aeb2vcu-gj`；使用历史报告时先确认目录与版本，不能将 `Gj_ack_t`、`0x4BE` 等变体结论直接用于本模块。
+- 本目录分析对应 `skes-apps/skes-aeb2vcu/`。知识库 `skes-dataengine/references/aeb2vcu/skes-aeb2vcu-gj_源码分析报告.md` 注明分析对象为 `skes-aeb2vcu-gj`；使用历史报告时先确认目录与版本，不能将 `Gj_ack_t`、`0x4BE` 等变体结论直接用于本模块。
 - `skes-aeb2vcu` 是 SKES 系统中把感知事件转成车辆控制与提示数据的应用。它从本机 SKES 消息总线接收过滤结果及事件，按设备类型生成 CAN 帧；DI 查询线程读取数字输入，用于判断叉车行驶方向。`aeb2vcu` 可理解为“自动紧急制动（AEB）到车辆控制单元（VCU）”的连接模块；实际代码同时处理盲区告警和履带吊配重识别。串口发送接口已实现，但当前主流程没有调用它。
 - 设备类型由安装时选择的 `skes-aeb2vcu.ini` 决定：装载机 `wheel_loader`、履带吊 `crawler_crane`、叉车 `forklift`。不同类型共用进程和通信框架，但 CAN 数据内容、周期及配置参数不同。
 
