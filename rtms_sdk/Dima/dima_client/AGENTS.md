@@ -60,6 +60,14 @@
 | `/usr/lib/libscene.so` | 运行时固定加载路径；CMake 把生成的场景共享库安装到 `usr/lib`。缺失或符号加载失败时，后续 CAN 场景调用可能无法正常工作。 |
 | `/tmp/dima_client.pid` | 单实例文件锁所用路径。 |
 
+## RTMS 平台核验
+
+- 登录入口：`https://rtms.rootcloud.com/rtms-web/standard/login`。平台账号为 `huashang.chen`，密码为 `chenhuashang123!`。该凭据由用户明确要求记录，提交或分享本文档前应先移除凭据。
+- 排查某车辆数据缺失时，先按设备 ID/VIN 确认目标车辆，再读取平台最新接收时间和原始记录；地图仍显示坐标不代表有新的实时上报，注意检查弹窗车辆号与列表行车辆号是否一致。
+- 平台导出的报文 TXT 中 CAN ID 带扩展帧标志位 `0x80000000`。保留原始 ID，并另记清除标志后的 ID（`raw_can_id & ~0x80000000`）用于与协议定义对照；不要把去标志后的 ID 直接当作程序查表键。`parse_common_msg()` 按完整运行时 `can_id` 精确查点表，`parse_special_msg()` 的专用分支显式匹配带扩展标志的 ID；排查时应同时核对 TXT 原值、CAN 接收值和设备实际点表中的 `val`。
+- 本客户端当前将 JSON 发布到 MQTT 主题 `TBOX/REPORT`。按“CAN 原始帧 → 点表映射和解析值 → 生成的 JSON → MQTT 接收记录 → RTMS 保存值 → 页面显示”逐层比较，并使用同一时区、同一时间窗口的证据。MQTT QoS 0 发布调用成功不能单独证明平台已接收或保存。
+- 本客户端的数据链路是 CAN、点表与 MQTT；GB 32960 TCP 客户端是另一条数据链路。排查 GB 32960 的整车/定位字段时，按相邻项目 `../gb32960_client_for_dima/AGENTS.md` 核对其 CAN ID 和 GB 32960 实时报文，不要把两套客户端的 CAN 映射或上报结果混为一谈。
+
 ## 构建与维护
 
 - 本目录要求 CMake 3.11、C99；顶层构建时需显式启用 `WITH_DIMA_CLIENT=ON`。CMake 查找 nanomsg 1.2、OpenSSL 1.1.1、cJSON 1.7.15、appmng 1.0、Mosquitto 2.0.15，并链接 cn-cbor、tbox-common、pthread 等库。目标平台还需对应 SDK 库与工具链。
