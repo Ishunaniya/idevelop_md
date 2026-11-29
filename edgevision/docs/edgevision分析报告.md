@@ -1,8 +1,8 @@
 # EdgeVision 仓库深度分析报告
 
-**核验基线为 `refactor / aa672582e118c0ccb2e5aa839d24f62590ef848e`（2026-11-24）。** 源码仓库位于 `/home/tronlong/lyp/code/edgevision`。本次核对 `6aaf99e..aa67258` 的 5 个提交和 12 个净变更路径，使用从 Git 导出的固定快照执行验证。
+**核验至 `refactor / cb5fd0627919617c0ea66d53c28faa02eca8dfd4`（2026-11-29）。** 源码仓库位于 `/home/tronlong/lyp/code/edgevision`，核验时本地与 GitLab `refactor` 一致。增量 `aa67258..cb5fd06` 含 1 个提交、19 个变更路径，覆盖高度限位与卷扬冰雪示例 ZIP、交叉编译配置和测试。参见[交付流程](#sub-8-9)、[构建实测](#sub-8-3)和[完整路径清单](#sub-11-12)。
 
-本次变更涉及 MobileSAM 分割示例与 YAML、人员推理并发统计和竖屏四点标定交互。执行结果见 [8.3](#sub-8-3)，五个提交的范围见 [11.11](#sub-11-11)，业务 API 迁移及 SONAME 见 [9.1](#sub-9-1)。真实 RKNN、板端相机、现场精度和持续性能仍待设备验收。
+业务实现分析基于 `aa67258`。该轮覆盖 MobileSAM 分割示例与 YAML、人员推理并发统计和竖屏四点标定交互。五个提交的范围见 [11.11](#sub-11-11)，业务 API 迁移及 SONAME 见 [9.1](#sub-9-1)。真实 RKNN 推理、板端相机、现场精度和持续性能仍待设备验收。
 
 **阅读提示**：本报告用于源码维护、宿主接入和技术交接。先看一个人员框如何变成告警，再查模块实现、接口与验证边界。
 
@@ -25,8 +25,8 @@
 | 编写主控接入代码 | [8.8：业务库链接与部署](#sub-8-8) → [7.8.1：最小调用](#sub-7-8-1) → [第九章：输入输出约定](#sec-09) |
 | 自己重跑验证 | [8.3：C++构建与测试](#sub-8-3)、[8.4：Python工具测试](#sub-8-4) |
 | 排查接入或运行异常 | [第12章：按症状定位](#sec-12) → [11.1：已确认问题](#sub-11-1) |
-| 判断目前能否交付、优先修哪里 | [11.1：问题及影响](#sub-11-1)、[11.3：建议顺序](#sub-11-3) |
-| 查代码证据、版本变化 | [1.3：文件覆盖](#sub-1-3)、[第13章：源码定位](#sec-13)、[11.11：本次增量](#sub-11-11)、[11.6：架构迁移](#sub-11-6) |
+| 生成客户示例 ZIP，判断是否具备交付条件 | [8.9：示例交付 ZIP](#sub-8-9)、[11.1：问题及影响](#sub-11-1) |
+| 查代码证据、版本变化 | [1.3：文件覆盖](#sub-1-3)、[第13章：源码定位](#sec-13)、[11.12：本次增量](#sub-11-12)、[11.6：架构迁移](#sub-11-6) |
 
 阅读时区分五种结论：**本次实测**来自本次执行；**源码确认**来自固定提交的实现；**推导风险**来自调用条件；**历史记录**适用于注明的版本；**未验证**表示未执行对应链路。源码相对路径以实际仓库根为准。本地源码链接打开工作树，固定版本使用 `git show` 复核。
 
@@ -108,6 +108,7 @@
   - [8.6 CI与风格检查的覆盖范围](#sub-8-6)
   - [8.7 历史测试与板端记录的使用限制](#sub-8-7)
   - [8.8 业务共享库的链接与部署](#sub-8-8)
+  - [8.9 高度限位与卷扬冰雪示例交付 ZIP](#sub-8-9)
 - [9. 接口契约与配置映射](#sec-09)
   - [9.1 客户头、类型与ABI迁移](#sub-9-1)
   - [9.2 图像、框与缓冲](#sub-9-2)
@@ -132,6 +133,7 @@
   - [11.9 从 7d47290 到 6aaf99e 的变更](#sub-11-9)
   - [11.10 6aaf99e 的审计覆盖和验证深度](#sub-11-10)
   - [11.11 从 6aaf99e 到 aa67258 的变更](#sub-11-11)
+  - [11.12 从 aa67258 到 cb5fd06 的变更](#sub-11-12)
 - [12. 设备与宿主异常排查](#sec-12)
 - [13. 源码定位索引](#sec-13)
 
@@ -145,7 +147,7 @@
 
 ### 1.1 产品定位、固定版本与交付
 
-源码根为 `/home/tronlong/lyp/code/edgevision`，现行固定提交为 `aa672582e118c0ccb2e5aa839d24f62590ef848e`。资料目录与源码仓库分开管理。
+源码根为 `/home/tronlong/lyp/code/edgevision`。业务实现基线为 `aa67258`，构建与交付增量核验至 `cb5fd06`。资料目录与源码仓库分开管理。
 
 EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调用同步返回，UnderLoad可在内部异步刷新载荷分割缓存。宿主负责采集图像、装配工况、读取 YAML、调度实例和执行报警联锁；业务库把输入图像变成客户结构中的检测结果。当前正式推理实现只有 RKNN，主机调试用同一后端链接桩运行时。[构建入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:25)
 
@@ -165,14 +167,14 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 
 | 层次 | 核验内容 | 结论边界 |
 | --- | --- | --- |
-| 固定版本与增量 | aa67258，较 6aaf99e 有 5 个新提交、12 个净变更路径 | 本轮范围见 11.11，前轮范围见 11.9 |
+| 固定版本与增量 | `cb5fd06`，较 `aa67258` 有 1 个新提交、19 个变更路径 | 本轮范围见 11.12，前轮范围见 11.11 |
 | 静态源码 | 公共头、核心处理、三组业务、标定／倍率、配置、日志及示例 | 说明实际路径与触发条件，不保证所有缺陷均已发现 |
-| 当前主机构建与测试 | 无 OpenCV 5/5；OpenCV 6/7，test_load_area 失败；11 个示例编译成功 | 主机使用 stub，竖屏工具另用 RK3576 SDK 交叉编译，详见 8.3 |
+| 当前主机构建与测试 | 无 OpenCV CTest 5/5，启用 OpenCV 和打包后 CTest 7/8，唯一失败为 `test_load_area`。11 个普通示例编译成功 | 主机使用 RKNN stub。限位与冰雪示例 ZIP 另以 RK3576 SDK 交叉构建和解包重编，见 8.3 |
 | 独立探针 | aa67258 用合成输入验证分割 CLI、人员并发与失败后旧数据问题，用替身进程验证核掩码传递。0836b37 的人员预处理、NMS、时间戳及布局探针保留原记录 | 独立探针不计入 CTest |
 | 历史证据 | Python、旧数值探针和CI模拟均标明原提交 | 不转写为当前硬件或最新接口验收 |
 | 目标设备与现场 | 本次固定快照验证覆盖主机测试和交叉构建 | 真实模型、相机、现场精度和长期运行尚待板端验收，见 11.4 |
 
-本轮复核 6aaf99e 至 aa67258 的变更及相关调用方。历史执行记录按原提交引用。
+本轮复核 `aa67258..cb5fd06` 的构建与交付增量，业务实现和历史执行记录按原提交引用。
 
 <a id="126-源码规模与核查覆盖"></a>
 <a id="sub-1-3"></a>
@@ -209,12 +211,13 @@ EdgeVision 是面向起重机安全检测的 C++17 算法库；客户检测调�
 | `examples/person_detection_py/code/app_runtime.py`、`examples/person_detection_py/code/launch.py` | 可写数据目录、解释器与依赖启动入口 | 6.4、6.5 |
 | `examples/person_detection_py/code/packaged_selftest.py`、`examples/person_detection_py/code/test_*.py`、`examples/person_detection_py/code/tools/*.py` | GUI／几何测试、Windows打包与包自检；非本轮板端证据 | 6.5、8.4 |
 | `CMakeLists.txt`、`**/CMakeLists.txt`、`cmake/*` | 目标、安装包、版本生成、平台配置与检查入口 | 8.1～8.3、8.8 |
+| `cmake/*Delivery*.cmake`、`cmake/delivery/`、`tests/test_delivery_packaging.py` | 示例 ZIP 构建、暂存、ELF 校验、解包重编和测试 | 8.3、8.9、11.12 |
 | `modules/*/config/*.yaml`、`modules/person_detection/config/calibration/*`、`examples/person_detection_py/data/*.json` | 业务配置模板和标定格式；现场文件不能以样例替代 | 5.5.2、5.8、6.4 |
 | `tools/distance_calibration_demo{,_portrait}/` | 两个独立 Qt/OpenCV/GStreamer 工程，含相机、内参、四点标定和测试。竖版另有独立启动与部署脚本 | 6.4、8.3 |
 | `models/*`、`examples/person_detection_py/person.rknn`、根目录 `stub_model_*.rknn` | 7 份实际 RKNN（含 Python 副本）、1 份 ONNX、3 份 stub 文件 | 6.6、8.3.1 |
 | README／CHANGELOG、`docs/`、Doxyfile、CI、格式配置及Python依赖／启动脚本 | 说明、依赖、文档生成和CI；历史记录按原版本解释 | 6.4～6.5、8.4、8.6 |
 
-aa67258 有 **263 个跟踪路径**。相对 6aaf99e 的 12 个净变更路径见 11.11。其余内容沿用前轮对公开调用链、构建装配和相关模块的核验，覆盖范围以各节所列证据为准。第三方 JSON 的核查范围为包含关系与业务调用，二进制模型的核查范围为文件身份与可打印元数据。
+`cb5fd06` 有 **275 个跟踪路径**。相对 `aa67258` 的 19 个变更路径见 11.12。业务调用链及相关模块的覆盖范围以各节所列证据为准。第三方 JSON 的核查范围为包含关系与业务调用，二进制模型的核查范围为文件身份与可打印元数据。
 
 <a id="12-先理解这些术语"></a>
 <a id="sub-1-4"></a>
@@ -260,8 +263,8 @@ aa67258 有 **263 个跟踪路径**。相对 6aaf99e 的 12 个净变更路径�
 
 | 环境 | 源码／构建现状 | 本次验证 |
 | --- | --- | --- |
-| Linux x86_64＋vendored stub | 默认配置可构建 C++ 业务库与测试，不执行模型计算 | 无OpenCV／OpenCV构建、CTest 5/5及6/7已运行（后者load_area失败） |
-| Linux aarch64＋SDK 的 RKNN runtime | CMake 接受 SDK 头、库及交叉工具链。模型与目标板须单独核对 | aa67258 交叉编译竖屏工具与 4 个人员示例。6aaf99e 的三组业务交叉构建按原提交保留，见 6.2、8.3 |
+| Linux x86_64＋vendored stub | 默认配置可构建 C++ 业务库与测试，不执行模型计算 | `cb5fd06` 无 OpenCV CTest 5/5，OpenCV 加打包 CTest 7/8（载荷失败），见 8.3 |
+| Linux aarch64＋SDK 的 RKNN runtime | CMake 接受 SDK 头、库及交叉工具链。模型与目标板须单独核对 | `cb5fd06` 生成限位及冰雪 ZIP，解包后重编 7 个示例。`aa67258` 的竖屏工具与人员示例交叉编译见 8.3 历史记录 |
 | Windows C++ | 有 MSVC UTF-8 配置，仍围绕共享库和 RKNN | 未构建；新增自动导出配置但作用域存在问题，未确认可交付 |
 | Python Windows 桌面工具 | Tk/OpenCV 标定、相机、地面测量及 PyInstaller 脚本 | 原提交 Linux 虚拟显示 74 项。6aaf99e 的 16 个 Python 文件通过 AST 解析，本机缺 cv2、NumPy 和 Tk，未执行 GUI 动态测试 |
 | Python RKNN 探针 | 动态加载 `librknnrt`，直接执行单类 YOLOX | 未运行 NPU／相机 |
@@ -656,7 +659,7 @@ UnderLoad初始化依次建立LoadAreaEngine、左右长焦人员引擎；async_
 
 入队时深拷贝臂头紧凑像素及工况，返回后后台不再引用宿主原缓冲；前台取shared_ptr不可变快照，再复制到公开结果。输入缓冲仍须在detect期间有效。release先设stop/cancel、join线程，再释放人员/分割后端；取消在点/token/流程间检查，不会打断已进入SDK的单次infer，释放可能等待。后台loop没有异常catch；分割/内存分配/日志回调异常若逸出线程入口，会触发std::terminate，不能套用前台detect的bad_alloc/PostprocessFailed返回码保证。实例公开initialize/detect/update/release仍须宿主串行，新增内部缓存锁未使Detector整体线程安全。证据：person_detection.cpp:517、579、593、648、1776、1883、1909。
 
-结果除了load_polygon_px、zone_polygon_m、zone_polygon_px、load_area_source、zone_radius_m，新增candidates及selected_candidate_index、raw_candidates、load_area_mask、load_area_m2、load_area_cache_state及load_area_cache_age_ms。candidates是过滤后候选及评分；选中候选足迹失败时selected仍可true；raw_candidates为闭运算后过滤前有外轮廓的连通域，只填几何。load_area_mask是传入轮廓流程的原始分割掩膜，并非5×5闭运算后的图；顶层EVS_EXPORT_LOAD_AREA_MASK默认ON，关闭时为空。load_area_m2在面积/半径/自交校验返回前就从metrics写出，失败时也可能保留非零面积，与公共注释“校验失败为0”不完全一致。自动异步失败输出不会发布成新缓存：没有成功多边形时，前台只能看到空回退快照或旧成功快照，不能保证把最近一次失败的候选/掩膜反馈给调用方。MATCH仍只表示人员display非空，与载荷成功无关。证据：load_area_engine.cpp:477、484、505、535、585、672；person_detection.cpp:628、1814、1828；CMakeLists.txt:77。
+结果除了load_polygon_px、zone_polygon_m、zone_polygon_px、load_area_source、zone_radius_m，新增candidates及selected_candidate_index、raw_candidates、load_area_mask、load_area_m2、load_area_cache_state及load_area_cache_age_ms。candidates是过滤后候选及评分；选中候选足迹失败时selected仍可true；raw_candidates为闭运算后过滤前有外轮廓的连通域，只填几何。load_area_mask是传入轮廓流程的原始分割掩膜，并非5×5闭运算后的图；顶层EVS_EXPORT_LOAD_AREA_MASK默认ON，关闭时为空。load_area_m2在面积/半径/自交校验返回前就从metrics写出，失败时也可能保留非零面积，与公共注释“校验失败为0”不完全一致。自动异步失败输出不会发布成新缓存：没有成功多边形时，前台只能看到空回退快照或旧成功快照，不能保证把最近一次失败的候选/掩膜反馈给调用方。MATCH仍只表示人员display非空，与载荷成功无关。证据：load_area_engine.cpp:477、484、505、535、585、672；person_detection.cpp:628、1814、1828；CMakeLists.txt:120。
 
 臂况闭式修正和标定解析未实质改动（boom_condition.h只换包含公共头），原报告公式、缺锚回退、载荷在起升/伸缩时跳过修正而NearLoad人员不跳过、world_scale两路语义差异、无回转/摆动/挠曲补偿等边界继续成立。自动模式虽不需要几何预测prompt框，但仍需有效标定/相机中心/高度完成足迹；没有内参时也不保证红色地面投影可用。SAM初始化仍只验证encoder正方形3通道，不完整预热/校验decoder五输入双输出；自动模式要求4×112×112 mask数据，格式错误可逐点continue后表现为空区域，而initialize仍可成功。证据：boom_condition.h:44、82；person_calibration.cpp:734；load_area_engine.cpp:394；mobilesam.cpp:383、643。
 
@@ -839,7 +842,7 @@ UnderLoad示例新增--steel-rope-height（默认0）及--zoom-ratio（默认0�
 
 该历史独立探针未入库，属于示例适配验证，不是算法公共Config解析行为。库不直接读YAML；对已构造且非空的非法prompt_box，LoadAreaEngine仍会拒绝。读取器（`6139472:examples/person_detection/under_load_demo/demo_common.h:52`）、配置映射（`6139472:examples/person_detection/under_load_demo/demo_common.h:304`）。
 
-根 `EVS_BUILD_EXAMPLES=ON` 构建 6 个限位、4 个人员模块示例和 1 个冰雪示例，共 11 个；三类目录可独立find_package构建。示例链接业务target＋core，将图片转成紧凑RGB；--image可把同一图片送到多个角色，仅用于接入检查。自带简易YAML解析器支持所用键值／行内列表；人员和限位的相对模型／标定路径以工作目录为基准。冰雪若传入 YAML 与 `argv[0]` 同目录下 `winch_snow.yaml` 指向同一文件，则先把该 YAML 的父路径拼到相对模型路径前。其它冰雪 YAML 的相对模型路径按工作目录解析。[根示例入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:165)
+根 `EVS_BUILD_EXAMPLES=ON` 构建 6 个限位、4 个人员模块示例和 1 个冰雪示例，共 11 个；三类目录可独立find_package构建。示例链接业务target＋core，将图片转成紧凑RGB；--image可把同一图片送到多个角色，仅用于接入检查。自带简易YAML解析器支持所用键值／行内列表；人员和限位的相对模型／标定路径以工作目录为基准。冰雪若传入 YAML 与 `argv[0]` 同目录下 `winch_snow.yaml` 指向同一文件，则先把该 YAML 的父路径拼到相对模型路径前。其它冰雪 YAML 的相对模型路径按工作目录解析。[根示例入口](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:208)
 
 上一轮b88b8bd的显示改动保留在宿主示例：限位angle／count／interval／still打印每次infer_ms，batch累计本图耗时并除以指定调用次数。该数值来自已整数毫秒化的backend计时，不是全链路延迟或FPS。限位batch及人员标注改为白底黑边黑字，尽量把文字移入图内；极小图或长文本仍可能裁切。
 
@@ -1247,13 +1250,13 @@ C++可通过CalibrationConfig显式加载导出的four_point_ground JSON；各�
 
 版本和 SONAME 对应为 core 1.0.0.0（1）、person 2.0.0.0（2）、height 4.0.0.0（4）、snow 3.0.0.0（3）。四份版本头由 `cmake/version.h.in` 生成并安装。业务 ABI 变化见 9.1。
 
-完整安装SDK和构建树均支持 `find_package(edgevision CONFIG REQUIRED)`，导出core与三个业务目标，stub配置另导出rknnrt；`edgevision::alog` 已删除。按模块tar包刻意不包含全仓CMake包，应手工指定include／lib，或使用完整SDK。导出头路径仍硬写include，自定义 `CMAKE_INSTALL_INCLUDEDIR` 可能失配；构建树包有源码／build绝对路径，不能按安装SDK迁移。[安装与导出](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:168)
+完整安装SDK和构建树均支持 `find_package(edgevision CONFIG REQUIRED)`，导出core与三个业务目标，stub配置另导出rknnrt；`edgevision::alog` 已删除。按模块tar包刻意不包含全仓CMake包，应手工指定include／lib，或使用完整SDK。导出头路径仍硬写include，自定义 `CMAKE_INSTALL_INCLUDEDIR` 可能失配；构建树包有源码／build绝对路径，不能按安装SDK迁移。[安装与导出](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:271)
 
 | 配置 | 依赖和搜索路径 |
 | --- | --- |
 | 主机stub | 业务→core；core内嵌ALOG并依赖rknnrt；core安装RUNPATH为 `$ORIGIN` |
 | 真实SDK | SDK头和runtime为core私有依赖，不导出编译机SDK路径；core不写SDK RPATH，宿主负责运行库搜索路径 |
-| OpenCV | height穿孔及snow计量需要core/imgproc；person现要求core/calib3d/imgproc/imgcodecs；本次编译成功但OpenCV CTest仅6/7 |
+| OpenCV | height 穿孔及 snow 计量需要 core/imgproc，person 要求 core/calib3d/imgproc/imgcodecs。主机 OpenCV 加打包的验证结果见 8.3 |
 
 core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中的EVS_API导出；原export.h已删除。`decode_flat6` 没有旧decode_person别名。Windows自动导出变量仍设置在函数作用域，未构建Windows，不能保证生效。
 
@@ -1263,7 +1266,7 @@ core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中�
 
 | 选项／变量 | 现行语义 |
 | --- | --- |
-| `BUILD_TESTING` | 默认 ON，注册无 OpenCV 的 5 个或 OpenCV 的 6 个 C++ 测试。冰雪 CLI 另需启用示例、非交叉编译、存在 `rknnrt` 桩 target 且找到 Python3 解释器，本次该组合共 7 项。OFF 跳过测试注册 |
+| `BUILD_TESTING` | 默认 ON，注册无 OpenCV 的 5 个或 OpenCV 的 6 个 C++ 测试。冰雪 CLI 另需启用冰雪示例、非交叉编译、存在 `rknnrt` 桩 target 且找到 Python3 解释器。启用交付打包且找到 Python3 时再注册 `test_delivery_packaging`。OFF 跳过测试注册 |
 | `EVS_WITH_OPENCV` | 默认OFF；ON启用冰雪计量、限位穿孔、人员地面标定及载荷足迹轮廓／几何链路 |
 | `EVS_EXPORT_LOAD_AREA_MASK` | 默认ON；控制将载荷分割掩膜复制到公开结果，不改变结果类型定义 |
 | 日志构建 | 固定PIC静态归档内嵌core；EVS_ALOG_STATIC已删除，旧-D参数不再控制配置 |
@@ -1273,14 +1276,16 @@ core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中�
 | `OpenCV_DIR` | 含OpenCVConfig.cmake的配置目录；显式-D优先于同名环境变量，库与示例应选同一套 |
 | `EVS_OPENCV_DIR`／`EVS_OPENCV454_DIR` | 前者为build.sh的配置目录别名；后者由脚本／示例尝试展开安装前缀，直接配置业务模块时不保证相同展开行为 |
 | `EVS_OPENCV_INCLUDE/CORE/IMGPROC` | 限位或冰雪业务库启用 OpenCV 时，三个环境变量同时定义可代替该库的 `find_package`。人员库和示例按各自 CMake 查找 OpenCV |
-| `EVS_BUILD_EXAMPLES` | 默认OFF；ON同时纳入6个限位、3个人员及1个冰雪示例，需OpenCV图像读写依赖 |
+| `EVS_BUILD_EXAMPLES` | 默认 OFF。ON 时纳入 6 个限位、4 个人员及 1 个冰雪示例，需 OpenCV 图像读写依赖 |
+| `EVS_ENABLE_DELIVERY_PACKAGING` | 默认 OFF。ON 时纳入限位和冰雪示例并注册交付 ZIP 目标。要求 `EVS_WITH_OPENCV=ON`、OpenCV ≥ 4.5.4、主机 `patchelf` 与 `readelf` 或 `llvm-readelf` |
+| `EVS_DELIVERY_OUTPUT_DIR` | ZIP 输出目录默认是构建目录下的 `deliverables/`。可指定绝对路径，相对值以 `-B` 指定的目录为基准。输出目录须位于 `delivery-build/`、`delivery-stage/` 和 `delivery-inputs/` 之外 |
 | `EVS_PERSON_MERGE_MULTI_CAMERA` | 默认OFF；开启人员跨路地面点分组融合 |
 | `EVS_HEIGHT_LIMIT_RESULT_BUFFER` | 默认ON；缓存明确安装判定，关闭则用末次观察 |
 | `CLANG_FORMAT` | 指定检查程序；没有可执行程序就不创建check-format |
 
 人员OpenCV分支单独find_package要求core/calib3d/imgproc/imgcodecs，因此仅指定旧EVS_OPENCV_*三个环境变量不足以保证全仓依赖配置完整。
 
-任一 RKNN_API_* 有值即进入真实SDK分支；未找到库变量或缺头目录时配置失败。直接给不存在的完整库路径可能到链接阶段才报错，配置通过不证明SDK路径有效。三个值全部未设置时自动用stub，并打印 `No RKNN SDK given`。stub只保证SDK接口存在，会扫描模型字节marker区分普通检测与SAM，但不验证／执行真实模型；后端仍要求路径存在且文件非空。[SDK选择](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:101)
+任一 RKNN_API_* 有值即进入真实SDK分支；未找到库变量或缺头目录时配置失败。直接给不存在的完整库路径可能到链接阶段才报错，配置通过不证明SDK路径有效。三个值全部未设置时自动用stub，并打印 `No RKNN SDK given`。stub只保证SDK接口存在，会扫描模型字节marker区分普通检测与SAM，但不验证／执行真实模型；后端仍要求路径存在且文件非空。[SDK选择](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:144)
 
 真实SDK分支也会默认创建同一批使用占位模型的测试；它们不是硬件模型测试，板端构建应设 `BUILD_TESTING=OFF`。
 
@@ -1290,7 +1295,44 @@ core与业务默认隐藏内部ELF符号，公共类和函数用 `types.h` 中�
 
 ### 8.3 固定提交的构建验证
 
-**aa67258（2026-11-24）。** 从固定提交导出独立快照，主机使用 GNU C++ 13.3.0、CMake 3.28.3、OpenCV 4.6.0 和仓库 RKNN stub。
+**cb5fd06（2026-11-29）。** 从固定提交导出独立快照。主机使用 GNU C++ 13.3.0、CMake 3.28.3、OpenCV 4.6.0 与仓库 RKNN stub。交叉构建使用本机 RK3576 Buildroot SDK 的 AArch64 GNU 工具链、OpenCV 4.9.0 和 SDK 中的 RKNN 头及运行库。
+
+| 执行项 | 实测 |
+| --- | --- |
+| Release，无 OpenCV | 全量构建成功，CTest **5/5**。原 `package-modules` 目标生成三份模块 tar.gz |
+| Release，OpenCV、全部示例与交付打包 | 全量构建成功，11 个普通示例可执行文件，CTest **7/8**。唯一失败为 `test_load_area` 的第 305、307、312、341、358、359 行，与 `aa67258` 一致 |
+| `test_delivery_packaging` | 通过。覆盖打包开关、两个单独目标和合并目标、ZIP 内容、解包重编、stub 运行、输出目录覆盖及替换模型。验证配置后移除替换模型或故意引入编译错误时，冰雪打包目标会清理同日旧包 |
+| 冰雪示例完整回归 | 启用 `--build-checks` 和 `--temporal-runtime`，**11/11**，无跳过 |
+| 安装 SDK 与外部宿主 | 按 8.8 安装本次 OpenCV 构建，编译并运行 7.8.1 的最小人员宿主，返回 `status=0 display=0 shadow=0 alert=0 camera=0xffffffff` |
+| AArch64 交付 | 生成两份 ZIP，解压后分别按包内 CMake 重编，6 个限位示例和 1 个冰雪示例均生成 AArch64 ELF |
+| ZIP 与 ELF 复核 | x86-64 和 AArch64 共 4 份 ZIP 均通过完整性检查。每种架构的限位包为 31 个文件、11 个 ELF，冰雪包为 16 个文件、6 个 ELF。归档成员与暂存 ELF 内容一致，均为对应架构的 ELF64，搜索路径采用 `$ORIGIN`。包内无 RKNN runtime 和 glibc shim，外部依赖清单均列出 `librknnrt.so` |
+
+测试日志和生成物位于本机临时目录 `/tmp/edgevision_cb5fd06_audit.VhxehY`。主机日志为 `default-ctest.log`、`delivery-ctest.log` 和 `snow-full.log`。交叉构建、解包重编和 ELF 检查分别见 `rk3576-package.log`、`cross-rebuild/` 和 `package-elf.log`。外部宿主复核见 `/tmp/edgevision_doc_host.edi5c1e7/host.log`。交叉验证止于打包、ELF 与重编，板端装载、默认 RK3588 模型在 RK3576 的兼容性和真实推理仍待设备验证。
+
+```bash
+EVS_AUDIT_ROOT="$(mktemp -d /tmp/edgevision-cb5fd06.XXXXXX)"
+EVS_SRC="$EVS_AUDIT_ROOT/source"
+mkdir -p "$EVS_SRC"
+git -C /home/tronlong/lyp/code/edgevision archive cb5fd0627919617c0ea66d53c28faa02eca8dfd4 |
+  tar -x -C "$EVS_SRC"
+
+cmake -S "$EVS_SRC" -B "$EVS_AUDIT_ROOT/default" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$EVS_AUDIT_ROOT/default" -j4
+ctest --test-dir "$EVS_AUDIT_ROOT/default" --output-on-failure
+cmake --build "$EVS_AUDIT_ROOT/default" --target package-modules -j4
+
+EVS_BUILD="$EVS_AUDIT_ROOT/delivery"
+cmake -S "$EVS_SRC" -B "$EVS_BUILD" -DCMAKE_BUILD_TYPE=Release \
+  -DEVS_WITH_OPENCV=ON -DEVS_BUILD_EXAMPLES=ON -DEVS_ENABLE_DELIVERY_PACKAGING=ON
+cmake --build "$EVS_BUILD" -j4
+CMAKE_BUILD_PARALLEL_LEVEL=4 ctest --test-dir "$EVS_BUILD" --output-on-failure
+python3 "$EVS_SRC/examples/winch_snow/tests/test_demo.py" \
+  --demo "$EVS_BUILD/examples/winch_snow/winch_snow_basic" \
+  --source "$EVS_SRC" --package-dir "$EVS_BUILD/cmake" \
+  --temporal-runtime "$EVS_BUILD/tests/winch_runtime/Release" --build-checks -v
+```
+
+**历史验证（aa67258，2026-11-24）。** 从固定提交导出独立快照，主机使用 GNU C++ 13.3.0、CMake 3.28.3、OpenCV 4.6.0 和仓库 RKNN stub。
 
 | 执行项 | 实测 |
 | --- | --- |
@@ -1614,9 +1656,9 @@ PYTHONDONTWRITEBYTECODE=1 xvfb-run -a python3 -m unittest -v \
 
 ### 8.5 交叉编译与板端部署
 
-仓库工具链读取 `EVS_CC/EVS_CXX`，默认PATH上的aarch64 GNU编译器；`EVS_SYSROOT`只设置 `CMAKE_FIND_ROOT_PATH`，**没有设置 `CMAKE_SYSROOT`**。编译器自身sysroot与显式选项仍须核对，不能认为设置这个变量就配置好了编译和链接的全部系统头／库。[工具链](/home/tronlong/lyp/code/edgevision/cmake/aarch64-linux-gnu.toolchain.cmake:14)
+仓库工具链首次配置时从 `EVS_CC/EVS_CXX` 取编译器，默认使用 PATH 上的 aarch64 GNU 编译器。`EVS_SYSROOT` 提供 `CMAKE_FIND_ROOT_PATH` 默认值。编译器和搜索根进入缓存，交付子构建复用这些配置，试编译会继承搜索根。编译链接使用的 sysroot 由编译器配置或显式 `CMAKE_SYSROOT` 决定。[工具链](/home/tronlong/lyp/code/edgevision/cmake/aarch64-linux-gnu.toolchain.cmake:14)
 
-下面是仓库的交叉工具链配置入口。aa67258 以 RK3576 Buildroot SDK 自带工具链重新编译竖屏工具和人员示例。6aaf99e 的三组业务交叉构建记录见 6.2，本轮产物核查见 8.3。
+下面是仓库的交叉工具链配置入口。`cb5fd06` 使用 RK3576 Buildroot SDK 生成限位与冰雪示例 ZIP 并解包重编，交付复现命令见 [8.9](#sub-8-9)。竖屏工具及人员示例的历史验证按提交见 [8.3](#sub-8-3)。
 
 ```bash
 export EVS_CC=/path/to/aarch64-linux-gnu-gcc
@@ -1659,7 +1701,7 @@ CI约定使用带 `edgevision` 标签的shell runner。机器须预装cmake、C+
 
 **历史验证范围（807fd77）：** 本地YAML解析和三个job的Shell语法检查通过；以替代curl模拟发布，正确tag能生成压缩包及合法Release JSON，错误tag被拒绝。实际runner、服务端lint、权限、上传和Release均未验收。
 
-根 `check-format` 按文件模式扫描 `modules`、`examples`、`include`、`src`、`tests` 及部分第三方 C/C++ 文件。模式不含 `tools/`、`*.hpp`、Python、示例 `compat.c` 和 RKNN stub 头。CI 默认配置未启用 OpenCV 和示例。本机未找到 clang-format，未执行格式检查。[扫描范围](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:261)
+根 `check-format` 按文件模式扫描 `modules`、`examples`、`include`、`src`、`tests` 及部分第三方 C/C++ 文件。模式不含 `tools/`、`*.hpp`、Python、示例 `compat.c` 和 RKNN stub 头。CI 默认配置未启用 OpenCV、示例及交付 ZIP 目标。CI 的归档产物来自 `package-modules`，交付 ZIP 的实测见 8.3。本机未找到 clang-format，未执行格式检查。[扫描范围](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:350)
 
 <a id="sub-8-7"></a>
 
@@ -1723,10 +1765,10 @@ target_link_libraries(evs_host PRIVATE
     edgevision::person_detection)
 ```
 
-先按 8.3 完成主机 OpenCV 构建，将两个宿主文件放入 `$EVS_AUDIT_ROOT/host`，然后安装 SDK 并构建宿主。
+先按 8.3 的 `cb5fd06` 配置完成主机 OpenCV 构建，将两个宿主文件放入 `$EVS_AUDIT_ROOT/host`，然后安装 SDK 并构建宿主。
 
 ```bash
-cmake --install "$EVS_AUDIT_ROOT/opencv" --prefix "$EVS_AUDIT_ROOT/sdk"
+cmake --install "$EVS_BUILD" --prefix "$EVS_AUDIT_ROOT/sdk"
 cmake -S "$EVS_AUDIT_ROOT/host" -B "$EVS_AUDIT_ROOT/host-build" \
   -DCMAKE_PREFIX_PATH="$EVS_AUDIT_ROOT/sdk"
 cmake --build "$EVS_AUDIT_ROOT/host-build" -j4
@@ -1761,6 +1803,65 @@ env LD_LIBRARY_PATH="$PWD/lib" bin/evs_host "$PWD/models/person_detection_v1.rkn
 ```
 
 宿主负责模型路径和YAML到Config的转换，库不自动读取模板。日志注册使用客户集成套件提供的alog.h并链接core，不再链接edgevision::alog或私有libalog.a。按模块tar包不含CMake包，手工链接人员库可使用 `-I<包>/include -L<包>/lib -lperson_detection -levs_core`，并配置运行库搜索路径；完整安装SDK可用前述find_package。设备上的库、头、模型与工具链须配套，主机stub不可部署为板端runtime。
+
+<a id="sub-8-9"></a>
+
+### 8.9 高度限位与卷扬冰雪示例交付 ZIP
+
+`cb5fd06` 新增两个客户示例 ZIP。模块 SDK 仍由 `package-modules` 生成，见 [8.8](#sub-8-8)。打包支持 Linux ELF64 的 x86-64 和 AArch64。根工程需要 C++17 工具链，源码声明最低 CMake 3.14，本轮使用 3.28.3。打包需要主机 `patchelf` 及 `readelf` 或 `llvm-readelf`，本轮使用 GNU `readelf`。目标 OpenCV ≥ 4.5.4，core、imgproc、imgcodecs 必须是带 SONAME 的共享库。根工程同时配置人员库，所以也需要 calib3d。主机复现可用仓库 RKNN stub。打包测试脚本需要 Python ≥ 3.9。
+
+```bash
+cmake -S "$EVS_SRC" -B "$EVS_BUILD" -DCMAKE_BUILD_TYPE=Release \
+  -DEVS_WITH_OPENCV=ON -DEVS_ENABLE_DELIVERY_PACKAGING=ON \
+  -DOpenCV_DIR=/path/to/opencv4/cmake
+cmake --build "$EVS_BUILD" --target package_delivery_examples
+```
+
+分别打包用 `package_height_limit_example` 或 `package_winch_snow_example`。需要交叉编译时加入 [8.5](#sub-8-5) 的工具链和 RKNN 参数，板端交付配置使用 `BUILD_TESTING=OFF`。独立目标环境各用自己的构建目录和输出目录。ZIP 命名为 `height_limit_example_YYYYMMDD.zip` 与 `winch_snow_example_YYYYMMDD.zip`，默认写到构建目录下的 `deliverables/`。可通过 `EVS_DELIVERY_OUTPUT_DIR` 调整位置。已有的 `EVS_OPENCV_INCLUDE/CORE/IMGPROC` 环境变量如果设置，须与 `OpenCV_DIR` 选定的同一套安装匹配。[源码构建说明](/home/tronlong/lyp/code/edgevision/cmake/delivery/README.md)
+
+| ZIP | 可执行程序 | 模型与配置 |
+| --- | --- | --- |
+| 高度限位 | `height_limit_basic`、`height_limit_batch`、`height_limit_angle`、`height_limit_interval`、`height_limit_count`、`height_limit_still` | `limit_switch_v1.rknn` 与 `config/height_limit.yaml` |
+| 卷扬冰雪 | `winch_snow_basic` | `winch_model_v1.rknn` 与 `config/winch_snow.yaml`。可用 `-DWINCH_SNOW_MODEL=/path/to/model.rknn` 替换 |
+
+每份 ZIP 收录示例源码、客户头（含 `alg/alog.h`）、业务库与 core、三份 OpenCV 共享库、模型、配置和重编入口 `cmake/CMakeLists.txt`。配置的 `model.path` 指向包内 `model/`，`images/`、`videos/` 和 `output/` 为空。示例与库按文件相对位置设置 `$ORIGIN` 搜索路径。目标系统须提供 RKNN runtime 与驱动，以及 `readme/runtime-dependencies.txt` 中列出的外部共享库。交叉构建产物和模型各有平台要求，两份默认模型按包内说明适用于 RK3588。[限位清单](/home/tronlong/lyp/code/edgevision/cmake/delivery/height_limit.cmake) · [冰雪清单](/home/tronlong/lyp/code/edgevision/cmake/delivery/winch_snow.cmake)
+
+打包在 `delivery-build/` 复用配置并构建产物，按本构建目录加锁。开始时清除请求目标对应的同日旧 ZIP，随后检查输入、构建并逐包暂存。暂存会按 SONAME 放置共享库，检查 ELF64 目标架构、RUNPATH 和包内依赖，并拒绝 `libglibc238_compat` 和含斜杠的 `DT_NEEDED` 值。单个 ZIP 先写临时文件，再重命名到最终路径。合并目标依次发布两个 ZIP，第二份暂存失败时第一份可能已生成。运行库清单来自包内 ELF 的直接 `DT_NEEDED` 项，实际加载还取决于板端运行库版本和完整传递依赖。[打包入口](/home/tronlong/lyp/code/edgevision/cmake/BuildDeliveryPackage.cmake) · [暂存与检查](/home/tronlong/lyp/code/edgevision/cmake/StageDeliveryPackage.cmake)
+
+解压后可从包根目录使用 `--config config/<业务>.yaml` 和自备图片运行。需要单独重编时，先用 `cmake -S cmake -B rebuild -DOpenCV_DIR=/path/to/opencv4/cmake` 配置，再运行 `cmake --build rebuild --parallel`。重编需要与包内 OpenCV 运行库 ABI 匹配的开发文件，链接包内算法和 OpenCV 共享库，并将库、配置与模型复制到重编目录。主机测试、交叉构建与验收范围见 [8.3](#sub-8-3)。
+
+使用 [8.3](#sub-8-3) 的固定快照与本机 RK3576 SDK，可复现交叉打包和包内源码重编。
+
+```bash
+EVS_SDK=/home/tronlong/RK3576/rk3576_linux6.1_release/buildroot/output/rockchip_rk3576/host
+EVS_TARGET_ROOT="$EVS_SDK/aarch64-buildroot-linux-gnu/sysroot"
+EVS_TOOLCHAIN="$EVS_SRC/cmake/aarch64-linux-gnu.toolchain.cmake"
+EVS_CV_CONFIG="$EVS_TARGET_ROOT/usr/lib/cmake/opencv4"
+EVS_CROSS_BUILD="$EVS_AUDIT_ROOT/rk3576"
+export EVS_CC="$EVS_SDK/bin/aarch64-buildroot-linux-gnu-gcc"
+export EVS_CXX="$EVS_SDK/bin/aarch64-buildroot-linux-gnu-g++"
+export EVS_SYSROOT="$EVS_TARGET_ROOT"
+
+cmake -S "$EVS_SRC" -B "$EVS_CROSS_BUILD" -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$EVS_TOOLCHAIN" -DOpenCV_DIR="$EVS_CV_CONFIG" \
+  -DRKNN_API_LIB="$EVS_TARGET_ROOT/usr/lib/librknnrt.so" \
+  -DRKNN_API_INCLUDE_DIR="$EVS_TARGET_ROOT/usr/include/rknn" \
+  -DBUILD_TESTING=OFF -DEVS_WITH_OPENCV=ON -DEVS_ENABLE_DELIVERY_PACKAGING=ON
+CMAKE_BUILD_PARALLEL_LEVEL=3 cmake --build "$EVS_CROSS_BUILD" --target package_delivery_examples
+
+EVS_UNPACK="$EVS_AUDIT_ROOT/cross-rebuild"
+mkdir -p "$EVS_UNPACK"
+for example in height_limit winch_snow; do
+  # 使用本次生成的日期替换 YYYYMMDD。
+  archive="$EVS_CROSS_BUILD/deliverables/${example}_example_YYYYMMDD.zip"
+  (cd "$EVS_UNPACK" && cmake -E tar xf "$archive") || break
+  cmake -S "$EVS_UNPACK/${example}_example/cmake" -B "$EVS_UNPACK/$example" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$EVS_TOOLCHAIN" \
+    -DOpenCV_DIR="$EVS_CV_CONFIG" || break
+  cmake --build "$EVS_UNPACK/$example" -j3 || break
+  file "$EVS_UNPACK/$example"/build/*
+done
+```
 
 <a id="九接口设计与数据契约"></a>
 <a id="sec-09"></a>
@@ -1939,11 +2040,11 @@ static void host_log(int level, const char* tag, const char* file,
 
 ### 11.1 已确认问题与影响
 
-本节沿用 6aaf99e 的实现核验，aa67258 重跑后仍复现同一载荷用例失败。各轮增量见 11.7～11.11。
+实现问题沿用 `6aaf99e` 等固定提交的证据，`cb5fd06` 重跑仍复现同一载荷用例失败。各轮增量见 11.7～11.12。
 
 | 当前问题或边界 | 证据与影响 |
 | --- | --- |
-| OpenCV 载荷测试失败 | aa67258 仍为 6/7，失败的六条断言与前轮一致。6aaf99e 单变量诊断显示测试面积约 0.01404 m²，低于默认下限 0.2 m²，见 8.3 |
+| OpenCV 载荷测试失败 | `cb5fd06` 启用交付测试时为 7/8，失败的六条断言与 `aa67258` 一致。`6aaf99e` 单变量诊断显示测试面积约 0.01404 m²，低于默认下限 0.2 m²，见 8.3 |
 | UnderLoad缓存门控与旧几何 | 原始is_working门控与人员sanitize／作业条件不同；倍率、图像内容／尺寸不独立触发刷新，输出不是逐帧新足迹，见5.5.5 |
 | 后台异常及输入防御 | worker没有catch；入队未复用1/3通道／尺寸限制，非法2通道可能后台越界读；前台catch不能保护线程入口 |
 | 缓存状态与输出注释不精确 | STALE可表示重推失败保留未超龄旧区域；超龄清除不一定STALE；面积校验失败也可非零，见5.5.5 |
@@ -1970,7 +2071,7 @@ static void host_log(int level, const char* tag, const char* file,
 
 ### 11.2 如何判断是否具备交付条件
 
-aa67258 默认 CTest 5/5，OpenCV CTest 6/7，11 个示例构建成功，冰雪完整回归 11/11。载荷用例仍失败，前轮同一失败的单用例诊断见 8.3。
+`cb5fd06` 默认 CTest 5/5，启用 OpenCV 与交付打包后为 7/8，冰雪完整回归 11/11。两份 AArch64 ZIP 已构建并解包重编，载荷用例失败和未执行的设备验证见 [8.3](#sub-8-3)。
 
 交付前需在实际设备固定头库／模型SHA／runtime，验证正分检测、颜色与坐标、人员真实标定和足迹、后台刷新／取消／释放、限位锁存／复位及穿孔边界、冰雪反光／白漆／遮挡与暗雪；采独立标注统计误报漏报，并测总墙钟延迟、峰值内存与长期稳定性。竖屏工具已交叉编译，设备上的相机／触屏与 Weston/Wayland 尚待验收；ABI变更须同步重编宿主。源码头中的响应时间是需求，不是本次硬件结果。
 
@@ -1990,7 +2091,7 @@ aa67258 默认 CTest 5/5，OpenCV CTest 6/7，11 个示例构建成功，冰雪�
 
 ### 11.4 本报告的验证边界
 
-本轮从固定提交 `aa67258` 导出源码，核对相对 `6aaf99e` 的变化。复跑默认和 OpenCV 主机构建、CTest、冰雪示例回归，并检查冰雪导出符号、分割示例、统计脚本与竖屏交叉构建。以前各轮的安装、打包、历史 ABI、数值探针和板端记录按原提交引用。
+本轮从固定提交 `cb5fd06` 导出源码，复跑两套主机配置、交付测试、冰雪完整回归，并以 RK3576 SDK 构建和重编交付 ZIP。冰雪符号、分割示例、统计脚本、竖屏交叉构建及更早的安装、ABI、数值探针和板端记录按各自提交引用。
 
 固定快照的分割和人员并发 CLI 用主机 stub 验证，NPU 掩码传递另用替身进程检查。aa67258 的 0.88、核绑定效果、板端 Qt 触控、相机、现场精度及持续性能仍待验收。
 
@@ -2001,14 +2102,14 @@ aa67258 默认 CTest 5/5，OpenCV CTest 6/7，11 个示例构建成功，冰雪�
 
 | 对象 | 复核方式 |
 | --- | --- |
-| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show aa67258:路径` |
-| 直接版本差异 | `git diff --find-renames 6aaf99e aa67258` |
+| 固定源码 | `git -C /home/tronlong/lyp/code/edgevision show cb5fd06:路径` |
+| 直接版本差异 | `git diff --find-renames aa67258 cb5fd06` |
 | 公共契约／现行实现 | 三组业务头及.cpp、core后端／Rows、载荷自动／异步、限位锁存、冰雪工作面 |
 | 主机构建与失败诊断 | 8.3 两套配置、冰雪 11 项示例回归，载荷诊断按 6aaf99e 历史探针解释 |
-| 部署与版本 | 8.1／8.8、各模块CMake、生成版本头；真实SDK仍未验收 |
+| 部署与版本 | 8.1、8.8、8.9、各模块 CMake 和生成版本头。已用真实 SDK 交叉编译，设备运行仍待验收 |
 | 历史人员分支 | 11.8固定6139472；历史分叉未合入的描述只适用于当时，当前已合入 |
 
-本轮日志位于 aa67258 验证目录（本机临时路径 `/tmp/edgevision-aa67258.0tqG28`），复现用 8.3 的固定提交与命令。前轮临时日志的原文件名作为历史索引保留。
+`cb5fd06` 日志与固定快照见 [8.3](#sub-8-3)，AArch64 打包和解包重编命令见 [8.9](#sub-8-9)。历史日志按提交记录。
 
 <a id="127-相对旧基线的变化"></a>
 <a id="sub-11-6"></a>
@@ -2182,6 +2283,24 @@ aa67258 默认 CTest 5/5，OpenCV CTest 6/7，11 个示例构建成功，冰雪�
 
 增量共 12 个路径，涉及人员示例 6 个、人员 YAML 1 个、竖屏标定工具 5 个。冰雪模块及示例、核心源文件、各业务公共头和入库模型均无差异。核对命令为 `git -C /home/tronlong/lyp/code/edgevision diff --name-status 6aaf99e aa67258`。实测范围见 [8.3](#sub-8-3)。
 
+<a id="sub-11-12"></a>
+
+### 11.12 从 aa67258 到 cb5fd06 的变更
+
+按 `git diff --name-status aa67258 cb5fd06` 复核了一个提交的全部 19 个净变更路径。差异集中于 CMake、交付说明与测试，业务公共头、算法实现和入库模型的 Git 对象相同。
+
+| 路径 | 变更 |
+| --- | --- |
+| `CMakeLists.txt` | 打包开关、输出路径与依赖检查；安装入口旁增加示例打包目标与测试注册 |
+| `cmake/DeliveryPackaging.cmake`、`cmake/BuildDeliveryPackage.cmake`、`cmake/StageDeliveryPackage.cmake` | 读取清单、生成构建缓存、隔离构建、清理旧 ZIP、校验 ELF 和写包 |
+| `cmake/DemoModelConfig.cmake`、`cmake/aarch64-linux-gnu.toolchain.cmake` | 共用 YAML 模型路径改写；缓存交叉编译器和 SDK 搜索根 |
+| `cmake/delivery/README.md`、`cmake/delivery/height_limit.cmake`、`cmake/delivery/winch_snow.cmake` | 构建说明及两份包的内容清单 |
+| `cmake/delivery/readme/height_limit.md`、`cmake/delivery/readme/winch_snow.md` | 包内运行、重编和目标系统依赖说明 |
+| `cmake/delivery/standalone/height_limit/CMakeLists.txt`、`cmake/delivery/standalone/winch_snow/CMakeLists.txt` | 解压后分别编译六个限位示例和一个冰雪示例 |
+| `examples/height_limit/CMakeLists.txt`、`examples/winch_snow/CMakeLists.txt`、`examples/winch_snow/stage_resources.cmake` | 示例最低 CMake 版本改为 3.14；交付子构建跳过旧 glibc shim；冰雪交付可执行文件使用相对配置路径，资源由打包脚本处理 |
+| `modules/height_limit/CMakeLists.txt`、`modules/winch_snow/CMakeLists.txt` | 交付子构建链接统一选定的 OpenCV 导入目标 |
+| `tests/test_delivery_packaging.py` | 构建目标、ZIP 内容和依赖、解包重编、主机运行、输出目录与错误清理回归 |
+
 <a id="sec-12"></a>
 
 ## 12. 设备与宿主异常排查
@@ -2213,7 +2332,7 @@ aa67258 默认 CTest 5/5，OpenCV CTest 6/7，11 个示例构建成功，冰雪�
 | 冰雪比例为-1但仍有候选 | 检查业务置信度、工作面边界与质量门；相交框已独立计量，不再仅因相交失效；无有效计量为-1，成功检测此时不会WARN；不要按0%解释 | 5.7、9.6 |
 | 冰雪不报警或报警中断 | 须连续3个有效超标推理帧；检查动作跳过、工作面提取与质量、阈值实际变化及错误重置；已无两对象上限 | 5.7、9.5～9.6 |
 | 没日志、日志丢失或耗时偏高 | 使用客户配套alog.h注册core导出的回调，避免再嵌入另一份日志归档；异步保存需复制消息，回调同步耗时计入调用 | 6.1、9.7 |
-| 示例能编译但板端启动失败 | RPATH与compat链接已修复；检查compat是否被脚本删掉、RKNN及OpenCV传递依赖是否齐全，并核对工作目录、模型SHA、标定和目标ABI | 6.2、8.5、8.8 |
+| 示例能编译但板端启动失败 | 交付 ZIP 从 `readme/runtime-dependencies.txt` 核对系统依赖；历史脚本产物另查 compat 文件是否被删除。核对 RKNN、OpenCV 传递依赖、工作目录、模型身份和目标 ABI | 6.2、8.5、8.9 |
 
 现场保留固定提交、宿主及库哈希、实际加载路径、模型身份、各路图像尺寸／格式／时间戳、同步工况、实际配置与标定、返回码及完整结果。先确定哪一步开始偏离预期，再修改模型、配置或业务逻辑。
 
@@ -2221,11 +2340,12 @@ aa67258 默认 CTest 5/5，OpenCV CTest 6/7，11 个示例构建成功，冰雪�
 
 ## 13. 源码定位索引
 
-源码链接打开工作树，固定对象可用 `git -C /home/tronlong/lyp/code/edgevision show aa67258:路径` 读取。历史探针按注明的提交查询。
+源码链接打开工作树，当前固定对象可用 `git -C /home/tronlong/lyp/code/edgevision show cb5fd06:路径` 读取。历史探针按注明的提交查询。
 
 | 当前源码入口 | 阅读内容 |
 | --- | --- |
 | [CMakeLists.txt:25](/home/tronlong/lyp/code/edgevision/CMakeLists.txt:25) | core、选项、SDK／stub及安装 |
+| [DeliveryPackaging.cmake](/home/tronlong/lyp/code/edgevision/cmake/DeliveryPackaging.cmake) · [StageDeliveryPackage.cmake](/home/tronlong/lyp/code/edgevision/cmake/StageDeliveryPackage.cmake) | 交付目标、包清单及 ELF 校验 |
 | [modules/person_detection/include/alg/person_detection.h:44](/home/tronlong/lyp/code/edgevision/modules/person_detection/include/alg/person_detection.h:44) | 独立工况、双模型、自动／异步配置与结果 |
 | [modules/person_detection/src/person_detection.cpp:449](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:449) | 后台刷新、缓存及门控 |
 | [modules/person_detection/src/person_detection.cpp:1179](/home/tronlong/lyp/code/edgevision/modules/person_detection/src/person_detection.cpp:1179) | 人员装配与多路推理 |
