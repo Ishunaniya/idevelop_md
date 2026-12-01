@@ -104,20 +104,17 @@ none → init → sim_init → sim_check → sim_op → reg_check → cereg_chec
 
 ## 构建与回归
 
-`Makefile` 使用 `arm-oe-linux-gnueabi-gcc`、`-march=armv7ve` 和 `-Werror`，依赖 EG25 Quectel SDK 的头文件、`libql_common_api.a`、MCM/QMI、DSI、日志和 `json-c` 等库。`QL_SDK_PATH` 默认指向执行目录上两级，独立检出需给出实际 SDK 路径，`SDKTARGETSYSROOT` 应指向 ARM 目标 sysroot。默认 `make all` 写源码根的 `dial`，`make clean` 删除该产物，两者都涉及当前已经跟踪的 `dial` 文件。日常只验证能否编译时用下面的临时输出方式。
+`Makefile` 使用 `arm-oe-linux-gnueabi-gcc`、`-march=armv7ve` 和 `-Werror`，依赖 EG25 Quectel SDK 的头文件、`libql_common_api.a`、MCM/QMI、DSI、日志和 `json-c` 等库。`QL_SDK_PATH` 默认指向执行目录上两级，独立检出需给出实际 SDK 路径，`SDKTARGETSYSROOT` 应指向 ARM 目标 sysroot。默认 `make all` 写源码根的 `dial`，`make clean` 删除该产物，两者都涉及当前已经跟踪的 `dial` 文件。日常只验证能否编译时，从同一 shell 加载本机 `open` 工具链入口，再把 `APP_NAME` 指到临时目录，避免覆盖源码仓库里的跟踪产物。
 
-本机用以下命令实际编译并链接了 `e4930fd`，交叉编译器为 GCC 4.9.3，`file` 和 `readelf` 确认为 32 位 ARMv7 EABI5 动态 ELF。编译验证用临时目录输出，可重新运行并独立核对生成物。
+本开发环境的 EG25 OpenLinux 编译验证入口是 `source /home/tronlong/lyp/code/install_toolchain.sh open`。该入口设置 `QL_SDK_PATH` 并加载 EG25 SDK 交叉编译环境；只配置环境，不执行编译。`Makefile` 只有 `all` 和 `clean` 两个目标，`all` 会把 `main.c` 与 `src/` 下的 C 源码编译为一个 `dial` 程序，没有单独的源码子目录目标。此前已用 GCC 4.9.3 实际编译并链接 `e4930fd`，`file` 和 `readelf` 确认为 32 位 ARMv7 EABI5 动态 ELF。
 
 ```sh
 src=/home/tronlong/lyp/code/open_dial_for_artery
-sdk=/home/tronlong/lyp/SDK/EG25/ql-ol-sdk
-crosstool="$sdk/ql-ol-crosstool"
-sysroot="$crosstool/sysroots/armv7a-vfp-neon-oe-linux-gnueabi"
-compiler="$crosstool/sysroots/x86_64-oesdk-linux/usr/bin/arm-oe-linux-gnueabi/arm-oe-linux-gnueabi-gcc"
 build_dir=$(mktemp -d /tmp/artery-agent-build.XXXXXXXX)
-make -C "$src" QL_SDK_PATH="$sdk" SDKTARGETSYSROOT="$sysroot" \
-    CC="$compiler --sysroot=$sysroot" APP_NAME="$build_dir/dial" all &&
-    file "$build_dir/dial" && sha256sum "$build_dir/dial"
+source /home/tronlong/lyp/code/install_toolchain.sh open
+make -C "$src" APP_NAME="$build_dir/dial" all
+file "$build_dir/dial"
+sha256sum "$build_dir/dial"
 ```
 
 从本资料目录运行宿主机回归，需 Python 3 和宿主机 C 编译器，可用 `CC` 指定。显式传 `--source` 以定位到独立固件检出。脚本编译 `dial.c` 中的实际 C 函数和 `case` 片段，SDK、AT、网络等外部行为由桩提供。其覆盖范围见 [tests/redial_regression.py](tests/redial_regression.py)。
