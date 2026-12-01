@@ -26,12 +26,25 @@
 - `CMakeLists.txt` 声明最低 CMake 版本 `2.8`，将构建类型设为 `Release`，追加 `-std=c99`，并把根目录的 `.c` 编入单个可执行目标。`STUB_TEST_INJECT` 默认 `OFF`，`TEST_GPS` 是源码条件宏。非 `x86_64` 的配置会额外添加 `lib/sany_forklift/armv7-a` 搜索路径。
 - `find_package(... REQUIRED)` 使用 SDK 提供的包配置。依赖为 `e2fsprogs-git 1.44.4`、`cjson-git 1.7.15`、`nanomsg-git 1.1.5`、`libcbor-git 0.10.2`、`collections-c-git 0.0.1`、`zlib-git 1.3.1`、`libev-git 4.33`。目标还链接 `rcpv4-utils_static`、`erk-log`、`erk-utils`、`stub-linker_static`、`uuid`、`pthread`、`rt` 和 `dl`。ERK、RCPv4 和 stub-linker 的头文件及库来自外部 SDK，链接输入须匹配目标架构。
 - 默认主机探测中，CMake 配置成功，编译在 `rcpv4-utils/uthash.h` 和 `erk/erk-log.h` 处停止。补齐 SDK 后，独立 C99 编译还需要为 `data_process.c` 和 `nn_sock.c` 提供 GNU/POSIX 声明。下列本机命令使用 `-D_GNU_SOURCE`。
-- 本机 `rootcloud-stp-sdk` 的 `erk-plugins/plugins/scp-adapter/tools/stub-sany-forklift` 当时位于 `42ec8d7`，其上一级 `CMakeLists.txt` 当前也未登记该子目录。验证本指南所指代码时，使用下列命令的 `src`，并确认构建输入对应所需提交。
+- SCP Adapter 使用此依赖时，将仓库复制到 `/home/tronlong/lyp/code/rootcloud-stp-sdk/erk-plugins/plugins/scp-adapter/tools/stub-sany-forklift`，并以该副本作为 CMake 源目录配置和编译。开始前核对副本的提交与工作树状态；上一级 `CMakeLists.txt` 当前未登记该子目录。
+
+刷新 SDK 副本时，普通 `cp` 会留下目标目录里源仓库没有的旧文件。先删除目标 `stub-sany-forklift` 目录，再复制新副本；这会丢弃目标目录原有内容和本地修改。只删除这个子目录，不要删除整个 `tools`。
+
+```bash
+set -eu
+src=/home/tronlong/lyp/code/stub-sany-forklift
+dst=/home/tronlong/lyp/code/rootcloud-stp-sdk/erk-plugins/plugins/scp-adapter/tools/stub-sany-forklift
+test -d "$src"
+rm -rf -- "$dst"
+cp -a -- "$src" "$dst"
+test -f "$dst/CMakeLists.txt"
+git -C "$dst" rev-parse --short HEAD
+```
 
 在本机使用已编译的 AArch64 SDK 库和 RK3576 Buildroot 工具链复现，可在 Bash 执行以下命令。设备构建应采用对应固件的工具链及同架构依赖。需要验证本地注入编译时，为另一个构建目录启用 `-DSTUB_TEST_INJECT=ON`。
 
 ```bash
-src=/home/tronlong/lyp/code/stub-sany-forklift
+src=/home/tronlong/lyp/code/rootcloud-stp-sdk/erk-plugins/plugins/scp-adapter/tools/stub-sany-forklift
 sdk=/home/tronlong/lyp/code/rootcloud-stp-sdk
 cross_bin=/home/tronlong/RK3576/rk3576_linux6.1_release/buildroot/output/rockchip_rk3576/host/bin/aarch64-buildroot-linux-gnu
 build_dir=$(mktemp -d /tmp/stub-forklift-build.XXXXXX)
