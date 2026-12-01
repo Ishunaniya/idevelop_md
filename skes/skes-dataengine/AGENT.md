@@ -5,6 +5,7 @@
 - 当前工作区 `/home/tronlong/lyp/perCode/idevelop_md/skes/skes-dataengine` 维护源码分析、接口约定、联调用例和现场记录。从 [README.md](README.md) 进入各专题。
 - 生产应用目录 `/home/tronlong/lyp/code/skes/skes-apps/skes-dataengine`。其 Git 根目录为 `/home/tronlong/lyp/code/skes`。本指南的源码路径默认相对应用目录，标有「SKES 根」的路径相对 Git 根目录，文档链接相对当前资料工作区。
 - 核对基线为 SKES `main_ui@73661c32b426d0c208a17a31f61a04559deb06c7`，应用目录最后一次提交为 `abea969`。SKES 根 `CMakeLists.txt` 在该基线定义 `PKG_VERSION=0.1.0.3.alpha53`。核对日期为 2026-11-25。
+- 本机工具链入口核对：`/home/tronlong/lyp/code/install_toolchain.sh` 的 `skes()`，核对日期为 2026-12-01。该脚本位于 SKES Git 根之外，入口行为需结合脚本版本和本机 `build/` 缓存复核。
 - 处理新任务时，在源码侧确认当前提交、应用目录的工作树状态以及任务涉及的构建选项和 profile。现场问题另记录设备、固件版本、接线、日志时间和复现结果。文档的版本标签说明其适用范围，运行行为以目标版本的调用链、配置和对应验证为据。例如，历史架构分析仍描述 JSON 掉电写入，当前存储实现见 `core/persistent_state_store.cc`。
 - 应用 `.gitignore` 忽略源码目录内的本地 `md/`，资料维护入口是当前工作区。应用 `Makefile` 属于当前机器的本地构建入口，由 SKES 根忽略规则排除。全新检出从根 CMake、CI 和对应 SDK 文档进入。
 
@@ -126,6 +127,12 @@ cd /home/tronlong/lyp/code/skes
 cmake -S . -B build/dataengine-rk3576 -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchain_aarch64.cmake"
 cmake --build build/dataengine-rk3576 -j1
 ```
+
+### 本机 `install_toolchain.sh` 的 SKES 入口
+
+`source /home/tronlong/lyp/code/install_toolchain.sh skes` 会在当前 shell 中切到 SKES 根，加载 RK3576 Buildroot 的 `environment-setup`，将 `~/bin_override` 放到 `PATH` 前面，再进入 `build/`。环境变量和工作目录会保留在调用 shell 中。该入口不会清理构建缓存、运行 CMake 配置或编译；函数里的配置和构建命令都是注释。当前本机 `build/CMakeCache.txt` 记录 `cmake/toolchain_aarch64.cmake`、`BUILD_TESTING=ON` 和 `VEHICLE_FORKLIFT=ON`，这是已有构建树状态。使用前检查缓存中的编译器、依赖来源和目标架构，避免把残留配置误认为入口本次生成的配置。
+
+只有当入口切入的 `build/` 已用正确的 RK3576 工具链配置、且依赖已准备好时，才执行 `cmake --build . --target vehicleDataEngine -j1` 单独构建主程序。新建或尚未配置的 `build/`，需在该目录手动执行脚本注释里的 `cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchain_aarch64.cmake`；依赖尚未构建时，先从该目录执行 `cmake --build . -j1` 完成全树构建。缓存中的编译器或目标架构不匹配时，不要直接复用该构建目录，使用上面的独立 `build/dataengine-rk3576` 配置。SKES 整包由 CPack 的 `package` 目标生成：全量构建后在构建目录执行 `cmake --build . --target package`，产物位于该构建目录，命名为 `skes-agent_<PKG_VERSION>_<CMAKE_SYSTEM_PROCESSOR>.tar.gz`；本次核对基线为 `skes-agent_0.1.0.3.alpha53_aarch64.tar.gz`。这是包含 SKES 应用及运行文件的整包，不是单独导出的 `vehicleDataEngine`；`install_toolchain.sh skes` 本身不打包或传输产物。
 
 | 变更范围 | 验证入口 |
 | --- | --- |
