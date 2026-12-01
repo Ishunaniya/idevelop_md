@@ -39,6 +39,7 @@
 - 项目要求 CMake 3.11 及以上，依赖 nanomsg、cjson、cn-cbor、curl、sqlite；链接还使用 pthread、rt 和 stdc++。交叉编译分支要求 `QL_MODULE_PLATFORM=RK3568_UBUNTU`。
 - `ZJ_PARAM_PRESET_APPLY_IMMEDIATELY` 构建选项默认 `ON`：浙江参数预置通过即生效并落盘，随后追加 PI 最高位清零的固化确认；设为 `OFF` 才使用预置暂存、等待固化的模式。
 - 从 `rtms_sdk` 顶层构建。顶层 `README.md` 给出的 RK3568 流程是先加载 `cross-profiles/rk3568-crosstool-env-init`，再用 `cross-profiles/toolchain_aarch64-rk3568.cmake` 配置 CMake，执行 `make` 和 `make install`。
+- 本开发环境的 RK3568 编译验证入口是 `source /home/tronlong/lyp/code/install_toolchain.sh rtms_rk3568`。在同一 shell 中执行后，脚本会配置 `/home/tronlong/lyp/code/rtms_sdk/build_rk3568` 并切换到该目录；它只配置、不编译。随后运行 `make -j"$(nproc)"` 编译完整 SDK，或在第三方依赖已构建后运行 `make iec_app -j"$(nproc)"` 只编译本目标。
 - CMake 安装 `iec_app` 到 `usr/local/bin`，安装三个 JSON 文件到 `usr/local/etc`，并安装相关动态库。构建时生成启动级别为 `1` 的 `iec_app_startup_level.json`。
 - `src/` 下新增 C 文件会自动加入构建；新增头文件所在目录也会自动加入包含路径。
 

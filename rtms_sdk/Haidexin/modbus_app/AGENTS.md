@@ -48,6 +48,7 @@
 
 - 项目要求 CMake 3.11 或更新版本，查找 nanomsg 1.2 和 cjson 1.7.15，并链接 pthread、stdc++。交叉编译分支要求 `QL_MODULE_PLATFORM=RK3568_UBUNTU`。
 - SDK 顶层 `README.md` 提供 RK3568 构建流程：配置并加载 `cross-profiles/rk3568-crosstool-env-init`，用 `cross-profiles/toolchain_aarch64-rk3568.cmake` 配置 CMake，再运行 `make` 和 `make install`。
+- 本开发环境的 RK3568 编译验证入口是 `source /home/tronlong/lyp/code/install_toolchain.sh rtms_rk3568`。在同一 shell 中执行后，脚本会配置 `/home/tronlong/lyp/code/rtms_sdk/build_rk3568` 并切换到该目录；它只配置、不编译。随后运行 `make -j"$(nproc)"` 编译完整 SDK，或在第三方依赖已构建后运行 `make modbus_app -j"$(nproc)"` 只编译本目标。
 - 安装目标包括 `/usr/local/bin/modbus_app`、`/usr/local/etc/modbus_app_config.json` 及所需 nanomsg、cjson 动态库。构建还会生成启动级别为 1 的 JSON 文件。
 - 版本由 CMake 的 `project(modbus_app VERSION 1.5)` 写入生成的 `global_config.h`，启动日志打印主、次版本号。启动级别 JSON 在构建目录生成，`modbus_app/CMakeLists.txt` 本身未声明安装该文件。
 - `tool/build.sh` 单独编译 `modbus_tool`，使用 `aarch64-linux-gnu-gcc` 和相对路径下的 SDK 构建产物；它不是主程序的 CMake 构建步骤。

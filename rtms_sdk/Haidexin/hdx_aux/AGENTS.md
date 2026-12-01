@@ -54,6 +54,8 @@
 
 从 `rtms_sdk` 顶层构建，不要只看本子目录的依赖。顶层 `README.md` 的 RK3568 流程为：
 
+本开发环境的 RK3568 编译验证入口是 `source /home/tronlong/lyp/code/install_toolchain.sh rtms_rk3568`。在同一 shell 中执行后，脚本会配置 `/home/tronlong/lyp/code/rtms_sdk/build_rk3568` 并切换到该目录；它只配置、不编译。随后运行 `make -j"$(nproc)"` 编译完整 SDK，或在第三方依赖已构建后运行 `make hdx_aux -j"$(nproc)"` 只编译本目标。
+
 ```sh
 cd rtms_sdk
 # 先按本机工具链位置修改 cross-profiles/rk3568-crosstool-env-init 中的 TOOLCHAIN_DIR

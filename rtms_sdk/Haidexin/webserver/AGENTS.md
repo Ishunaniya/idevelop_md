@@ -38,6 +38,7 @@
 
 - CMake 最低版本为 3.11，项目版本为 1.10。构建依赖 nanomsg、cjson、cn-cbor、curl、sqlite、goahead；链接还使用 pthread、rt 和 stdc++。
 - 交叉编译分支要求 `QL_MODULE_PLATFORM=RK3568_UBUNTU`，并使用 SDK 提供的头文件和库目录。
+- 本开发环境的 RK3568 编译验证入口是 `source /home/tronlong/lyp/code/install_toolchain.sh rtms_rk3568`。在同一 shell 中执行后，脚本会配置 `/home/tronlong/lyp/code/rtms_sdk/build_rk3568` 并切换到该目录；它只配置、不编译。随后运行 `make -j"$(nproc)"` 编译完整 SDK，或在第三方依赖已构建后运行 `make webserver -j"$(nproc)"` 只编译本目标。
 - `ENABLE_LOGIN_AUTH` 是 CMake 缓存变量，只接受 `0` 或 `1`，默认 `0`。安装时会把选中的路由文件复制为 `usr/local/www/route.txt`；两个路由版本也分别安装。
 - 安装目标包括 `usr/local/www/webserver`、`www/` 页面及资源，以及项目依赖的动态库。构建还生成 `webserver_startup_level.json`，其中启动级别为 `1`。
 - CMake 通过 `GLOB_RECURSE CONFIGURE_DEPENDS` 收集 `src/*.c` 和 `src/*.h`；新增这些文件后重新配置或构建即可纳入。`global_config.h.in` 会生成构建目录中的版本头文件。
