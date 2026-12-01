@@ -7,6 +7,7 @@
 | 当前 Codex 工作区 | `/home/tronlong/lyp/perCode/idevelop_md/rtms_sdk/modem_mng`，Git 根为 `/home/tronlong/lyp/perCode/idevelop_md` |
 | 生产源码 | `/home/tronlong/lyp/code/rtms_sdk/apps/modem_mng`，Git 根为 `/home/tronlong/lyp/code/rtms_sdk` |
 | 本文核对的源码 | `develop/rtms_sdk_v1.3_20240408_dc_switch`，`e2112e250f8ac0df4c57d41650ba08b7d3f76f8b` |
+| 本次构建/导出链核对 | `/home/tronlong/lyp/code/install_toolchain.sh`；RTMS SDK HEAD `1eb5dd832b23bb399d236911f3cd9658b89894ff`；独立 EG25 `open_dial_for_artery` HEAD `e4930fd3286bc5c6b5777ebd90b90757939cadd7` |
 
 - 本目录存放分析、手册、现场资料和自测材料。生产源码路径在下文中以 `apps/modem_mng/` 为基准，显式标明「SDK 根」的路径以 `rtms_sdk` 为基准，Markdown 相对链接指向当前资料工作区。
 - 开始工作时分别检查两个检出的 `git status --short --branch` 和 `git rev-parse HEAD`。资料任务在当前工作区写入。源码变更、构建、提交和部署按各自任务授权执行，并在对应 Git 根核对变更。
@@ -70,6 +71,29 @@ cmake --build "$build_dir"
 ```
 
 需要安装产物时，使用本次构建对应的 SDK 安装入口 `cmake --build "$build_dir" --target install`，检查 `package_install/usr/bin/modem_mng` 和 `apps/modem_mng/modem_mng_startup_level.json`。`generate_img.sh` 以 `package_install` 的同级 `apps/` 查启动级别，找不到文件时使用 10。它会在打包前从暂存目录移除 `etc/config/config.json`。该脚本当前平台菜单含 EC200A、EG25、EC20、IMX6U、AG35，RK3506J 镜像格式与打包入口需由目标发布资料确认。
+
+### 本机 `install_toolchain.sh` 入口与产物导出
+
+`/home/tronlong/lyp/code/install_toolchain.sh` 将环境配置、CMake 配置、编译和文件导出分成不同动作。`source ... rtms_<平台>` 会加载交叉工具链，切换到固定构建目录，清理该目录的 `build.ninja`、`CMakeCache.txt`、`CMakeFiles/`，清理 `~/.cmake/packages` 中指向其他 `rtms_sdk/build*` 的注册项，再以 `WITH_RTMS_CORE=1` 运行 CMake 配置；它本身不执行编译。缺少工具链或 SDK 时，部分平台入口还会解压安装包。调用前先确认目标构建目录和 CMake 包注册表可以按此入口重配；命令必须在同一 shell 中 `source`，因为环境变量与当前目录会留在调用 shell 中。
+
+| 环境入口 | 平台 | 固定构建目录 | 构建产物 |
+| --- | --- | --- | --- |
+| `rtms_ec200a` | EC200A | `build_ec200a/` | `apps/modem_mng/modem_mng` |
+| `rtms_ag35` | AG35 生产版 | `build_ag35/` | `apps/modem_mng/modem_mng` |
+| `rtms_ag35_test` | AG35 `-rtest` 压测版 | `build_ag35_rtest/` | `apps/modem_mng/modem_mng` |
+| `rtms_eg25` | EG25G | `build_eg25g/` | `apps/modem_mng/modem_mng` |
+| `rtms_imx6` | i.MX6ULL | `build_imx6/` | `apps/modem_mng/modem_mng` |
+| `rtms_rk3506` | RK3506J | `build_rk3506j/` | `apps/modem_mng/modem_mng` |
+
+`rtms_ag35` 与 `rtms_ag35_test` 共用 `~/.cmake/packages`；脚本清理其他 RTMS 构建树的注册项，因此两个入口应串行配置。
+
+例如，EG25G 入口配置后会把当前 shell 切到 `build_eg25g/`；依赖已准备时，在该 shell 中执行 `cmake --build . --target modem_mng --parallel 2`。`apps/modem_mng/CMakeLists.txt` 的实际目标名是 `modem_mng`。`rtms_ec200a`、`rtms_eg25`、`rtms_ag35` 的提示文本仍写 `modem_mng_v2`，当前源码 CMake 中没有这个目标；以 CMake 目标清单为准。首次构建需要的第三方依赖按当前平台构建树准备，目标构建失败时先查具体缺失的包和库。
+
+`bash /home/tronlong/lyp/code/install_toolchain.sh modem <平台>` 按固定 `build_*` 路径导出现有二进制，不编译、不传输到设备，也不生成 OTA 包。它只检查二进制可执行和版本头存在，再用 `install -m 0755` 复制到 `/home/tronlong/lyp/code/firmware_out/rtms_<平台>/modem_mng_<平台>_<版本>`；同一路径、同版本文件会被覆盖。参数到构建目录和版本头的映射为：`ec200a` → `build_ec200a/`、`ec200a/version.h`；`ag35` → `build_ag35/`、`ag35/version.h`；`eg25` → `build_eg25g/`、`eg25/version.h`；`imx6ull` → `build_imx6/`、`imx6ull/version.h`；`rk3506` → `build_rk3506j/`、`rk3506j/version.h`。文件名从版本头生成，不是从 ELF 反查；导出器不核验二进制的平台、源码提交或构建模式。尤其 AG35/EC200A 版本头含 `MODEM_MNG_FAST_RECOVERY_TEST` 分支，导出器固定取生产分支版本；若固定目录内残留旧构建或测试二进制，仍可能以生产版本名导出。导出前要重建目标并核对编译平台、版本字符串和校验值。后续设备传输或整包安装是独立步骤；整包仍走上面的 CMake install 与 `generate_img.sh` 流程。
+
+`rtms_ag35_test` 使用独立的 `build_ag35_rtest/`，脚本提示将该产物手动 `scp` 到设备 `/media/sdcard/` 作压测，并注明不打 `.img`。`modem ag35` 导出器固定读取生产目录 `build_ag35/`，不会导出 `-rtest` 产物。脚本中显示的 `scp` 是提示文本，不是脚本实际执行的远程传输。
+
+同一文件里的 `open` 与 `dial <平台>` 属于独立的 `open_dial` 工程，不是 RTMS 的 `modem_mng`：`source /home/tronlong/lyp/code/install_toolchain.sh open` 只加载 EG25 SDK 环境；`dial eg25` 固定读取 `/home/tronlong/lyp/code/open_dial_for_artery/dial`，按该工程 `main.c` 的版本宏命名后复制到 `/home/tronlong/lyp/code/firmware_out/dial_eg25/`。独立工程 Makefile 默认也生成源码根下的 `dial`；安全的临时输出编译方法见[独立拨号工程指南](../../open_dial_for_artery/AGENT.md)。该临时产物不在 `dial eg25` 的固定输入路径上，当前导出动作没有接收临时二进制路径的参数；不要把 `dial` 导出器当成 `modem_mng` 的构建或部署入口。
 
 ## 平台运行链路
 
