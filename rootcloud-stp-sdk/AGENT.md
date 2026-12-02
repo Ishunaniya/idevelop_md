@@ -3,7 +3,7 @@
 ## 工作目录与核对基线
 
 - **源码仓库**位于 `/home/tronlong/lyp/code/rootcloud-stp-sdk`。本文中的 SDK 路径均相对该目录，源码 Git、CMake 和测试命令从这里定位。
-- **会话工作区**位于 `/home/tronlong/lyp/perCode/idevelop_md/rootcloud-stp-sdk`。这里有独立的 Git 历史，存放本文及既有的 `CODEBASE_GUIDE.md`、`repo_full_analysis.md`。两份旧文档可用于检索术语和模块，版本、行为和问题结论以目标工作树的源码、有效构建配置及复现结果为依据。
+- **会话工作区**位于 `/home/tronlong/lyp/perCode/idevelop_md/rootcloud-stp-sdk`，Git 根目录是上一级 `idevelop_md`。这里存放本文、`CODEBASE_GUIDE.md`、`repo_full_analysis.md` 和日志分析工具。两份旧文档可用于检索术语和模块，版本、行为和问题结论以目标工作树的源码、有效构建配置及复现结果为依据。
 - **核对基线**为源码分支 `sany-crane`、提交 `7d3b27745064eca3bf6a9cfb81d48fc6bfdf5648`。核对时 SDK 已跟踪文件无未提交差异，另有一个未跟踪的叉车 Stub 仓库，详见下文。分支和状态用 `git -C /home/tronlong/lyp/code/rootcloud-stp-sdk status --short --branch` 重新确认。
 - **指令文件名**采用本次指定的 `AGENT.md`。Codex 默认发现 `AGENTS.md`，采用单数文件名时可通过 `project_doc_fallback_filenames` 配置自动发现。参见 [Codex 项目指令指南](https://developers.openai.com/codex/guides/agents-md)。
 
@@ -34,6 +34,7 @@ SDK 面向 Linux 设备侧，根 `README.md` 将其定义为三一新 C 项目�
 
 | 要查的对象 | 入口及有效范围 |
 | --- | --- |
+| erk-agent 运行日志 | 分析 CAN 接收、TCP/MQTT 连接、原始报文存储和上传、系统资源时，从会话工作区运行 `python3 erk-agent-log-analysis/scripts/parse_erk_agent_log.py <日志或目录>`。分段和判定规则见 [日志分析指南](erk-agent-log-analysis/SKILL.md)。 |
 | SDK 内部命令行工具 | 默认构建的 `erk-tweaker` 源码在 `erk-3rd-party/erk-tweaker-git/`，`erk-otad/erk-otad.sh` 调用它比较 OTA 包版本。 |
 | RTTY | `erk-3rd-party/erk-rtty-git/CMakeLists.txt` 定义默认参与构建的外部项目，程序入口是 `erk-3rd-party/erk-rtty-git/src/main.c`。`tools/erk-rtty/` 提供脚本、INI 和受 `ERK-RTTY` 控制的 CPack 配置。 |
 | 原始报文工具 | SDK 插件的导出逻辑在 `erk-plugins/plugins/scp-adapter/rd-export/`。`stub-rdexp-flash` 提供导出结果的 LED 提示，设备侧实现见其 README 和 `led-flash.sh`。`erk-3rd-party/rd_export/rd_export.c` 是另一个已跟踪实现，其目录没有接入默认三方 CMake。 |
