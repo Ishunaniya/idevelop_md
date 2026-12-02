@@ -3,7 +3,7 @@
 ## 项目位置与用途
 
 - Git 仓库根目录：`/home/tronlong/lyp/code/rtms_sdk`；本项目源码目录：`apps/bs_client_heavy_truck/`；本文档目录：`/home/tronlong/lyp/perCode/idevelop_md/rtms_sdk/bs_client_heavy_truck/`。
-- 编写本文档时，仓库当前分支为 `develop/rtms_sdk_v1.3_20240408`，提交短哈希为 `bc60961e`（由 `git branch --show-current` 和 `git rev-parse --short HEAD` 核对）。这是整个 `rtms_sdk` 仓库的分支，项目目录没有独立分支；切换分支后需重新核对本文内容。
+- 初版源码说明以 `develop/rtms_sdk_v1.3_20240408` 的 `bc60961e` 为基线。后续构建验证的基线见「支持平台与打包范围」。切换分支后先用 `git branch --show-current` 和 `git rev-parse --short HEAD` 核对当前源码。
 - 本目录实现设备侧的 `bs_client` 进程：连接换电站控制端，处理车辆登录、鉴权、心跳、参数与属性命令；接收本机 CAN、MCU、GPS 和数字输入数据；再将换电状态、控制指令及故障信息发给本机相关进程。虽然目录名为 `heavy_truck`，源码也包含 `dump_truck`、`dump_truck_newc` 的分支逻辑，实际车型由配置决定。
 - 当前 `apps/CMakeLists.txt` 未引用 `bs_client_heavy_truck`，所以从仓库根目录执行常规顶层构建不会自动生成它。目录内有独立 `CMakeLists.txt`；若要纳入 SDK 构建，须先确认目标平台及顶层集成方案。
 
@@ -20,7 +20,7 @@
 | TCP socket、`bridge0:0` | 程序以 TCP 客户端连接换电站地址；连接前检查本机 `bridge0:0` 是否具有 `192.168.100.1` 地址，必要时调用 `ifconfig` 配置。它依赖目标设备的网络环境。 |
 | 登录、鉴权随机数、AES-128 | 站端交互包含车辆登录及随机数请求、加密应答等步骤；`src/aes128/` 实现 AES 算法，报文打包和解析模块负责协议字段。不要将算法实现等同于已验证的整套安全协议。 |
 | INI、`iniparser` | INI 是配置文件格式；`src/iniparser/` 和 `src/common/` 提供读取与写入配置值的功能。项目读取站端地址、车型、VIN、换电状态及设备 ID。 |
-| `QL_MODULE_PLATFORM` | 交叉编译时选择平台依赖的环境变量。该目录的 CMake 识别 `EC200A`、`EG25G`、`MCIMX6Y2CVM08AB`、`AG35GL`；平台宏还影响 DI/DO 等实现。 |
+| `QL_MODULE_PLATFORM` | 交叉编译时选择平台依赖的环境变量。该目录的 CMake 识别 `EC200A`、`EG25G`、`MCIMX6Y2CVM08AB`、`AG35GL`、`RK3506`，平台宏还影响 DI/DO 等实现。 |
 
 ## 主要文件与职责
 
@@ -65,10 +65,47 @@
 
 ## 构建与部署
 
-- 本目录 CMake 最低版本为 3.11，项目版本为 2.1，C 标准为 C99。构建目标名是 `bs_client`，源码由 `main.c` 和 `src/*/` 下的 C/C++ 文件组成；安装规则将可执行文件放到安装前缀下的 `opt/`。
+- `CMakeLists.txt` 声明最低版本 3.11，本机验证使用 CMake 3.28.3。项目版本为 2.2，C 标准为 C99。构建目标名为 `bs_client`，源码由 `main.c` 和 `src/*/` 下的 C/C++ 文件组成，安装到指定前缀的 `opt/`。
 - CMake 查找 nanomsg 1.2、OpenSSL 1.1.1、tbox-common 1.0、cJSON 1.7.15、appmng 1.0，并链接 cn-cbor、pthread、stdc++ 等库；不同平台还需对应 Quectel SDK 或设备库。安装规则同时列出若干运行所需共享库。
-- 在交叉编译模式下，须先加载对应 `cross-profiles/` 环境，确保 `QL_MODULE_PLATFORM`、SDK 路径和 sysroot 与工具链一致。`EC200A`、`EG25G`、`MCIMX6Y2CVM08AB`、`AG35GL` 是此目录当前明确处理的平台值；其他值会触发 CMake 错误。
-- 当前顶层应用清单未包含本目录。若要通过 SDK 顶层构建，需先添加受控的 `add_subdirectory(bs_client_heavy_truck)` 条件，并检查第三方依赖与目标平台；不能仅凭顶层 README 的通用命令断定这个目标已经参与构建。
+- 交叉编译前加载对应 `cross-profiles/` 环境，确保 `QL_MODULE_PLATFORM`、SDK 路径和 sysroot 与工具链一致。
+
+### 支持平台与打包范围
+
+下表以本目录的独立 `CMakeLists.txt` 为准。以 SDK `94e6e964` 加 ACC 本地修改为基线，五个平台均已用本机对应工具链完成配置、编译、链接和临时安装，暂存产物均为 32 位 ARM ELF。表中的仓库环境文件和工具链文件都位于 SDK 根目录的 `cross-profiles/`。
+
+| 应用平台值 `QL_MODULE_PLATFORM` | 仓库环境文件 | CMake 工具链 | 已用依赖树 | SDK `.img` 菜单项 |
+| --- | --- | --- | --- | --- |
+| `EC200A` | `ql-ol-crosstool-env-init-ec200a` | `toolchain_armv7-a-ec200a.cmake` | `build_ec200a` | `0x01-EC200A` |
+| `EG25G` | `ql-ol-crosstool-env-init-eg25g` | `toolchain_armv7-a-eg25g.cmake` | `build_eg25g` | `0x02-EG25` |
+| `MCIMX6Y2CVM08AB`（i.MX6ULL） | `imx6y2cvm08ab-crosstool-env-init` | `toolchain_armv7-a-imx6y2cvm08ab.cmake` | `build_imx6` | `0x04-IMX6U` |
+| `AG35GL` | `ql-ol-crosstool-env-init-ag35gl` | `toolchain_armv7-a-ag35gl.cmake` | `build_ag35` | `0x05-AG35GL` |
+| `RK3506` | `rk3506-crosstool-env-init` | `toolchain_arm-rk3506_hpm6264.cmake` | `build_rk3506j` | 当前脚本无对应项 |
+
+其他平台独立构建时，在新的 Bash 中加载目标平台环境，核对 `QL_MODULE_PLATFORM`、`CC` 和 `CXX`。仓库环境文件含原开发机的绝对路径，加载前需匹配本机 SDK。用 `cmake -S apps/bs_client_heavy_truck -B "$bs_client_build_dir"` 配置。`-DCMAKE_TOOLCHAIN_FILE` 选表中工具链。`nanomsg_DIR`、`openssl_DIR`、`tbox-common_DIR`、`cjson_DIR`、`appmng_DIR` 分别指向同平台依赖树的 `3rdparty/{nanomsg,openssl,tbox-common,cjson,libappmng}`。配置成功后执行 `cmake --build "$bs_client_build_dir" --target bs_client`。
+
+- EC200A 实测 `QL_SYSROOT_DIR` 为 `/home/tronlong/lyp/SDK/EC200A/ql-ol-extsdk-ec200acntar02a04m2g_ocpu/ql-sysroots`，当前依赖可直接编译链接。
+- EG25G 实测 `source /home/tronlong/lyp/SDK/EG25/ql-ol-sdk/ql-ol-crosstool/ql-ol-crosstool-env-init`，设置 `QL_MODULE_PLATFORM=EG25G`，再指定 `-DCMAKE_CXX_STANDARD_LIBRARIES=-lrt` 链接 `timer_create()` 和 `timer_settime()`。
+- i.MX6ULL 实测 `source /home/tronlong/lyp/SDK/iMx6ull/env-init-imx6y2cvm08ab`，同样指定 `-DCMAKE_CXX_STANDARD_LIBRARIES=-lrt`，并将 `logcat_DIR`、`libuuid_DIR` 指向 `build_imx6/3rdparty/` 下对应目录。
+- AG35GL 实测 `QL_SYSROOT_DIR` 为 `/home/tronlong/lyp/SDK/AG35/ql-ol-extsdk-quectel_ag35-xxt_r01a04_sdk/ql-sysroots`。复用本机旧日志头时，指定 `-DCMAKE_C_FLAGS="-include $QL_SYSROOT_DIR/usr/include/android/log.h"`。本机 `libnanomsg` 依赖 `libanl.so.1`，用 `-DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$QL_SYSROOT_DIR/lib"` 让链接器查找到同平台库。
+- RK3506 直接加载下方的本机专用入口，入口包含本机旧日志头的兼容参数。
+
+**应用暂存。** 有可执行文件后，指定同一构建目录执行 `cmake --install "$bs_client_build_dir" --prefix "$bs_client_build_dir/stage"`。核对 `stage/opt/bs_client`、`stage/usr/lib/` 和 `readelf -d` 列出的依赖。`libcn-cbor.so`、平台日志库和 SDK 系统库等依赖需由目标系统或发布包提供。换电配置和启动脚本按目标设备准备。
+
+**整机 OTA 镜像。** SDK 根的 `generate_img.sh` 从给定安装暂存目录生成 `.img`。脚本会修改该目录，包括移除其中的 `etc/config/config.json` 和生成 `file.info`，因此使用独立的发布暂存副本。当前 `apps/CMakeLists.txt` 注释了 `add_subdirectory(bs_client_heavy_truck)`。交付前把同平台的应用产物、依赖和启动配置加入发布暂存目录，核对 `file.info` 里的安装路径。该脚本还有 `0x03-EC20` 菜单项，本应用的 CMake 支持范围见上表。当前 checkout 和重卡共享资料尚未确认 RK3506 的正式整机镜像入口。本机验证范围到应用安装暂存。
+
+**共享盘历史交付。** `Change_battery/换电站（重卡扩项协议）/固件版本/` 有 EC200A v1.28（`ec41c4d`）、EG25 海外测试文件，以及 `20260107 pin23测试版本/` 下的 EC200A 和 EG25 两份 `bs_client`（`c27c255`）。另有 EC200A 历史 OTA `ir_ota_ec200a_ytl_Vbox_HT_bs_log_mcu_v23.12.21_240328.tar.gz`，内含 `chargeSta/bs_client`。这些记录对应独立重卡项目的历史交付。当前 RTMS 构建与发布以各自基线和目标设备为准。 [换电功能交接资料复核报告](../../electric_station_truck_cn/换电功能交接资料复核报告.md)
+
+### 本机 RK3506 交叉编译与产物验证
+
+在同一个 Bash 中执行以下命令。`rtms_rk3506_bs_client` 设置工具链和 `QL_MODULE_PLATFORM=RK3506`，复用 `build_rk3506j/` 的第三方依赖，并配置、进入 SDK 根下的 `build_rk3506j/bs_client_heavy_truck/`。该子目录使用应用自己的 CMake 缓存，下次构建可增量编译。
+
+```bash
+source /home/tronlong/lyp/code/install_toolchain.sh rtms_rk3506_bs_client &&
+cmake --build . --target bs_client --parallel 2 &&
+file ./bs_client
+```
+
+`Built target bs_client` 后，当前目录的 `./bs_client` 为编译产物。需要暂存时在当前目录执行 `cmake --install . --prefix "$PWD/stage"`，产物为 `stage/opt/bs_client`。本机已验证两步，产物为 32 位 ARM 硬浮点 ELF，解释器为 `/lib/ld-linux-armhf.so.3`。
 
 ## 修改与验证时关注
 
