@@ -5,6 +5,7 @@
 - 源码仓库在 `/home/tronlong/lyp/code/stub-charge`。当前目录 `/home/tronlong/lyp/perCode/idevelop_md/stub-charge` 用于维护分析文档。查看源码状态时使用 `git -C /home/tronlong/lyp/code/stub-charge status --short --branch`。
 - 项目归属为国内新 C 港机集卡功能仓库。本文对应 `master` 的 `d832e4e22d7d87b0c04de363c7ba6cc275d47485`。后续分析先核对源码分支、提交、工作树和现场实际点表。
 - 涉及业务链路、协议、时序、构建或故障归因时，查阅 [stub-charge_源码全面分析.md](stub-charge_源码全面分析.md) 中对应章节。文档含调用点、端口、点表统计、已验证行为和现场证据需求。
+- 查同事交接和 SDK 集成线索时，先看分析文档第一节的[交接说明核对](stub-charge_源码全面分析.md#交接说明核对)，再参照[交接原稿](交接文档/新C港机集卡功能与交接说明.md)。
 
 ## 入口与源码定位
 

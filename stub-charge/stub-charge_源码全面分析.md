@@ -15,6 +15,15 @@
 
 [模块版本定义](../../../code/stub-charge/app/version/version.c#L8) · [README](../../../code/stub-charge/README.md) · [根点表](../../../code/stub-charge/Pointsheet_info1.json#L1)
 
+### 交接说明核对
+
+同事交接稿提供了 SDK 集成和部署线索。以下按本节源码快照核对。[新 C 港机集卡功能与交接说明](交接文档/新C港机集卡功能与交接说明.md)
+
+- **工况抓包。** 交接稿的拓扑图、端口表和点表章节把 `data_table` 写到了 11225。实际 `data_table` 与 `filter_table` 都通过发件队列走本机 11215。11225 对应 `report_raw_can_msg`，常规 CAN 接收中的调用已注释。主题和发送路径见第 4.1 节。[点表入队](../../../code/stub-charge/stub-charge.c#L241) · [filter 入队](../../../code/stub-charge/app/report/report.c#L60) · [队列发布](../../../code/stub-charge/app/stub-core/stub-handler/stub-handler.c#L153) · [CAN 接收](../../../code/stub-charge/app/nn-recv/nn-recv.c#L129)
+- **设备参数请求与回写。** `request_dev_info` 按 180 s 调度，距上次请求小于等于 180 s 时跳过。当前参数回写没有设置 `responsed`，成功写入后仍可能继续请求。`vehicleCode` 取命令条目的 `data.data.value`，打开编码文件或写入校验失败时回 `code=3`。见第 4.3 节。[请求与参数命令](../../../code/stub-charge/app/stub-core/stub-cmd/stub-cmd.c#L17) · [编码写入](../../../code/stub-charge/app/config/config.c#L47)
+- **桩状态回执。** `status=[]` 也会立即回 `code=0`，并保留之前的状态和发送计数。`code=0` 表示本地命令处理成功，后续是否发出 CAN 帧以第 5.4 节的计数和发送行为为准。[状态数组处理](../../../code/stub-charge/app/stub-core/stub-cmd/stub-cmd.c#L220) · [定时发送](../../../code/stub-charge/app/output/output.c#L33)
+- **SDK 集成与安装。** 交接稿所述 `erk-plugins/plugins/scp-adapter/tools/stub-charge-2` 在本机参考 SDK 快照中未找到，源目录及 scp-adapter 拉起方式需核对实际集成版本。独立仓库的 CMake 目标和进程名为 `stub-charge`，安装路径为 `<prefix>/tools/stub-charge/`。板端生效的点表由进程工作目录决定，确认方法见第 10.1 节。[SDK 工具构建入口](../../../code/rootcloud-stp-sdk/erk-plugins/plugins/scp-adapter/tools/CMakeLists.txt#L1) · [本仓库安装规则](../../../code/stub-charge/CMakeLists.txt#L84)
+
 ## 二、源码结构与系统边界
 
 该快照有 65 个 Git 跟踪文件，包括 22 个 C 翻译单元和 23 个头文件。C 文件分布为业务层 `app/` 15 个、`src/` 3 个、`utils/` 3 个和根入口 1 个。本节列出各目录的入口和用途，验证深度见第十一节。
