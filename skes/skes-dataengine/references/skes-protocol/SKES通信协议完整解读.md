@@ -1,7 +1,7 @@
 # SKES 通信协议完整解读手册
 
 首次阅读可从 [SKES 通信协议解读指南](SKES通信协议解读.md) 开始。
-> 基于《SKES通信规范 v0.8》| 树根科技 | 面向开发者的深度解析
+> 基于 [《SKES基于nanomsg的通信规范》v0.14](../../../SKES基于nanomsg的通信规范.pdf) 整理。细化说明以该 PDF 为准；示例或开发建议不代替规范。
 
 ---
 
@@ -140,6 +140,9 @@ skes-relay（使用 nn_bind）：
 
 规则：nn_bind 只能用于 skes-relay！
       其他所有程序一律使用 nn_connect！
+
+地址：同机界面和 SEP 连接 `127.0.0.1`；`0.0.0.0` 仅作为 skes-relay 的绑定地址，客户端不要连接到它。实际地址以配置为准。
+skes-relay 只转发第 5.4 节登记的 topic，未登记的 topic 会被丢弃。
 ```
 
 ---
@@ -147,6 +150,8 @@ skes-relay（使用 nn_bind）：
 ## 三、通信层：nanomsg底层原理
 
 ### 3.1 nanomsg vs 其他方案
+
+下表仅作技术背景比较，不属于 v0.14 对各通信方案的规范性定义。
 
 | 特性 | nanomsg | ZeroMQ | MQTT | HTTP |
 |------|---------|--------|------|------|
@@ -161,11 +166,13 @@ skes-relay（使用 nn_bind）：
 ```
 PUB/SUB 工作原理：
 
+通信域和协议：nanomsg AF_SP_RAW（值为 2），使用 PUB/SUB；不使用默认 AF_SP，也不使用 XPUB/XSUB。
+
 Step 1: skes-relay 绑定两个 socket
 ┌─────────────┐
 │ skes-relay  │
-│  xsub:19225 │  ← 接收来自所有sep的pub消息（xsub可以聚合多个pub）
-│  xpub:19226 │  ← 将消息分发给所有sub（xpub可以广播给多个sub）
+│ SUB:19225   │  ← 接收 SEP 发布的消息
+│ PUB:19226   │  ← 广播已登记 topic 的消息
 └─────────────┘
 
 Step 2: 每个 sep 连接两个 socket
@@ -176,7 +183,7 @@ Step 2: 每个 sep 连接两个 socket
 └──────┘
 
 Step 3: 消息流转
-sep-A.pub ──发布消息──> xsub:19225 ──内部转发──> xpub:19226
+sep-A.pub ──发布消息──> SUB:19225 ──relay转发──> PUB:19226
                                                       │
                                           ┌───────────┼──────────┐
                                           ↓           ↓          ↓
@@ -186,16 +193,15 @@ sep-A.pub ──发布消息──> xsub:19225 ──内部转发──> xpub:19
 
 ### 3.3 主题过滤（Topic Filtering）
 
-虽然所有消息都被广播，但 nanomsg 支持按主题前缀过滤，sep 可以只订阅自己关心的主题：
+relay 将已登记的 topic 广播给订阅方。AF_SP_RAW 下订阅前缀匹配的是完整帧开头：先匹配 1 字节 topic 长度，再匹配 topic 原文。
 
 ```
-sep 订阅过滤示例：
+订阅全部已转发消息：SUB.subscribe(空字符串)
 
-订阅所有消息：   sub.subscribe("")         → 收到一切
-订阅位置消息：   sub.subscribe("/skes/location") → 只收位置
-订阅所有事件：   sub.subscribe("/skes/event")    → 只收事件
+只订阅 /skes/location：前缀字节为 0x0E 后接 /skes/location
+只订阅 /skes/config：  前缀字节为 0x0C 后接 /skes/config
 
-过滤原理：nanomsg 比较消息前缀，前缀匹配才投递给订阅者
+直接订阅字符串 /skes/location 或 /skes/config 不匹配，因为帧首字节是长度，不是斜杠。
 ```
 
 ---
@@ -216,8 +222,7 @@ nanomsg 消息帧（字节级视图）：
 │ size   │   (字符串内容)    │   size     │       (消息内容)      │
 └────────┴──────────────────┴────────────┴──────────────────────┘
    ↑                              ↑
-小端序整数                      小端序整数
-表示topic的字节长度             表示payload的字节长度
+1字节 topic 长度                 4字节小端 payload 长度
 ```
 
 ### 4.2 具体例子：发送 /skes/location 消息
@@ -258,7 +263,7 @@ C语言写法（topic_size）：
 
 C语言写法（payload_size）：
   uint32_t payload_size = (uint32_t)payload_len;
-  // x86/ARM 本身就是小端，直接 memcpy 即可
+  // 仅在小端主机上可直接 memcpy；跨端序实现应显式按小端序编码
   memcpy(buf + 1 + topic_len, &payload_size, 4);
 ```
 
@@ -299,13 +304,11 @@ Topic 命名规则：
 ```
 /skes
   │
-  ├── /version              版本协商
-  │     方向: 双向
-  │     格式: 参见版本规范文档
+  ├── /version              版本
+  │     格式: 参见独立版本通信规范
   │
-  ├── /heartbeat            心跳保活
-  │     方向: 双向
-  │     频率: 周期性发送（规范见心跳规范文档）
+  ├── /heartbeat            心跳
+  │     格式: 参见独立心跳规范
   │
   ├── /dev
   │     ├── /data           工况数据 (JSON格式)
@@ -328,10 +331,17 @@ Topic 命名规则：
   │     方向: 双向(sep↔skes-relay)
   │     type: "object_detection"
   │
-  └── /filter               数据过滤/属性查询
+  ├── /filter               属性推送与查询
         方向: 双向(sep↔skes-relay)
-        type: "properties" | "file"
+        外层 type: "properties"
+        data.type: "filter_table" | "AEB" | "query" | "vehicle"
+
+  └── /config               参数配置
+        方向: 界面 → relay → SEP；响应经 relay 广播
+        外层 type: "config"；data.type: "param"
 ```
+
+v0.14 规范列出了 `/skes/version` 和 `/skes/heartbeat`，并分别指向独立规范文件；本 PDF 未给出它们的消息字段和周期参数。
 
 ### 5.3 各 Topic 数据方向汇总
 
@@ -341,6 +351,7 @@ sep ─────────────────────────�
     /skes/dev/data/raw
     /skes/location
     /skes/event
+    /skes/config
 
 skes-relay ────────────────────> sep（单向下行）：
     （OTA包、DBC文件等，协议待完善）
@@ -350,6 +361,7 @@ sep <═════════════════════════
     /skes/heartbeat
     /skes/camera
     /skes/filter
+    /skes/config
 ```
 
 ---
@@ -369,14 +381,14 @@ JSON格式（大多数topic使用）
 二进制格式（仅 /skes/dev/data/raw 使用）
   ├── 优点: 体积极小，解析极快，CPU占用低
   ├── 缺点: 不可直接阅读，调试困难
-  └── 适用: 高频工况数据（CAN帧率可达1000Hz）
+  └── 适用: 高频工况数据；具体帧率取决于车辆和采集配置
 ```
 
 ### 6.2 JSON Payload 外层通用结构
 
 ```json
 {
-    "version": "1.0",
+    "version": "",
     "id":      "550e8400-e29b-41d4-a716-446655440000",
     "ts":      1639535683010,
     "msg_id":  "2841f290-e170-11ec-99d2-4b4f83e67c3f",
@@ -386,19 +398,20 @@ JSON格式（大多数topic使用）
 }
 ```
 
+JSON 对象中的键顺序没有协议意义；接收方应按字段名解析。
+
 每个字段的详细说明：
 
 ```
 字段详解：
 
-"version"  string  必填
-  └── 当前 payload 版本号，用于未来兼容性判断
-  └── 示例: "1.0", "2.0"
+"version"  string  当前 topic 对应的 payload 版本
+  └── 具体取值由各 topic 约定；v0.14 规范没有统一规定为 "1.0" 或 "2.0"
 
 "id"       string  必填（可为""）
-  └── 发送方 sep 的唯一标识，建议用 UUID
-  └── 空字符串""是允许的，但非空时用于追踪消息来源
-  └── ⚠️ 未知/非法的id值可能导致整条消息被丢弃
+  └── 通用约定表示 SEP 标识，通常使用 UUID
+  └── 空字符串""是允许的；topic 章节可能另行约定该字段的具体含义
+  └── 该字段不作为 topic 路由条件；空字符串不会因此被该 topic 丢弃
 
 "ts"       int64   必填
   └── 消息发送时的系统时间
@@ -422,8 +435,8 @@ JSON格式（大多数topic使用）
   └── 声明 data 字段内容的具体类型
   └── 不同 topic 下 type 有不同的合法值（见各章节）
 
-"data"     object  必填
-  └── 实际数据内容，结构由 type 决定
+"data"     topic 约定的对象或数组
+  └── 具体结构由 topic 和 type 决定；例如 CAN 与事件消息使用数组
 ```
 
 ### 6.3 action 的交互时序图
@@ -465,13 +478,13 @@ request/response（请求-回复）:
 ### 7.1 工况数据：/skes/dev/data
 
 #### 业务场景
-车辆行驶时，CAN总线上每毫秒都有大量数据，这些原始CAN帧需要采集后上报。
+车辆行驶时，CAN总线可能产生高频数据，需要采集后上报；具体频率取决于车辆和采集配置。
 
 #### 完整数据结构
 
 ```json
 {
-  "version": "1.0",
+  "version": "",
   "id": "sep-can-collector-uuid",
   "ts": 1639535683010,
   "action": "post",
@@ -490,7 +503,7 @@ request/response（请求-回复）:
       "bus_id":     1,
       "frame_type": "data",
       "id_type":    "20A",
-      "id":         0x123,
+      "id":         291,
       "ts":         1639535683011,
       "size":       4,
       "data":       "AAQICBA="
@@ -504,16 +517,18 @@ request/response（请求-回复）:
 ```
 data数组中每个CAN帧对象：
 
+v0.14 允许 `data` 数组一次携带多个 CAN 包；每个包都有自己的 `ts`，即便时间值相同也逐项填写。
+
 "bus_id"      uint8   CAN总线编号
-  ├── 0 = CAN0（第一路CAN总线）
-  ├── 1 = CAN1（第二路CAN总线）
-  └── 以此类推
+  └── v0.14 只定义为 CAN 总线编号；0/1 与具体 CAN 接口的映射由产品配置决定
 
 "frame_type"  string  CAN帧类型（对应CAN协议规范）
   ├── "data"     → 数据帧（最常用，携带实际数据）
   ├── "remote"   → 远程帧（请求节点发送数据）
   ├── "error"    → 错误帧（总线错误检测）
   └── "overload" → 过载帧（节点处理能力不足）
+
+规范示例中的 `frame_types` 和 `id_types` 仅用于说明枚举，不作为 CAN 数据项发送。
 
 "id_type"     string  CAN帧ID格式
   ├── "20A" → CAN2.0A 标准帧（11位ID，最大0x7FF）
@@ -526,7 +541,7 @@ data数组中每个CAN帧对象：
   └── ⚠️ 注意：这个ts是帧发生的时间，外层ts是消息发送时间
 
 "size"        int32   原始CAN数据的字节数
-  └── ⚠️ 不是Base64字符串的长度！是原始数据长度（1~8字节）
+  └── ⚠️ 不是Base64字符串的长度！按原始CAN报文长度填写
 
 "data"        string  CAN报文数据，Base64编码
   └── 解码例子：
@@ -560,7 +575,7 @@ GPS模块持续输出GPRMC格式定位数据，需要封装后上报。
 
 ```json
 {
-  "version": "1.0",
+  "version": "",
   "id": "sep-gps-uuid",
   "ts": 1639535683010,
   "action": "post",
@@ -590,19 +605,12 @@ GPS模块持续输出GPRMC格式定位数据，需要封装后上报。
 #### 坐标系说明
 
 ```
-经纬度格式：dd.mmmmmm（度分格式）
+v0.14 规范将 `longitude` 和 `latitude` 定义为 `float`，单位为度，示例值分别为 `113.5527217` 和 `28.7713283`。规范没有把它们定义为“度分格式”，也没有在本节规定合法范围或坐标转换方式；不要按度、分格式转换。`speed`、`altitude` 和 `azimuth` 的单位没有在本节说明。
 
-示例：longitude = 113.5527217
-  解读：113度 + 0.5527217分
-  注意：这不是"度"和"分秒"的组合，是直接的度数小数形式
-
-经纬度合法范围：
-  longitude（经度）: 0.0 ~ 180.0
-  latitude（纬度）:  0.0 ~ 90.0
-
-半球字段决定正负：
-  lon_hemisphere = "E"（东经）或 "W"（西经）
-  lat_hemisphere = "N"（北纬）或 "S"（南纬）
+半球字段表示方向：
+  lon_hemisphere = "E"（东经）或 "W"（西经），规范示例默认 E
+  lat_hemisphere = "N"（北纬）或 "S"（南纬），规范示例默认 N
+规范未说明接收方是否要依据半球字段对经纬度数值取正负号。
 
 indication_mode（定位模式）：
   "A" → Autonomous，自主GPS定位（最常见）
@@ -669,6 +677,8 @@ AI算法对摄像头画面进行分析，输出检测到的目标信息。
 }
 ```
 
+规范正文把 `camera.channel` 描述为字符串（示例值 `"0"`），但 v0.14 的 JSON 示例仅给出 `camera.id`，没有说明 `channel` 是否必填。该摄像头示例也只展示 `ts`、`type`、`data`，未展示通用模板中的 `version`、`id`、`action`；这些字段对该 topic 是否可省略，规范没有明确说明。对接时应以实际生产端约定确认，不能仅凭示例判定。
+
 #### 边界框（Bounding Box）坐标系
 
 ```
@@ -705,7 +715,7 @@ confidence 值域：0.0 ~ 1.0
   0.7 ~ 0.9  → 高置信度（示例中0.8属于此范围）
   0.9 ~ 1.0  → 极高置信度
 
-实际工程中通常设一个阈值（如0.6），低于阈值的结果丢弃
+阈值由具体算法和业务要求决定；0.6 仅是示例建议值，不是 v0.14 规定。
 ```
 
 #### image.raw_data 说明
@@ -729,16 +739,18 @@ raw_data 存储的是图像的十六进制字符串数据：
 ### 7.4 数据过滤：/skes/filter
 
 #### 业务场景
-这个Topic提供了一个属性查询和推送机制，有三种使用方式：
+这个 Topic 提供属性查询和推送机制。v0.14 约定四种 `data.type`：`filter_table`、`AEB`、`query` 和 `vehicle`；车型查询与推送在 v0.13 加入。
+
+字段说明存在 topic 级差异：通用 payload 章节把 `id` 描述为 SEP 标识，而 filter 章节把它描述为目标设备或部件 ID；两处都允许空字符串。该字段不用于 topic 路由，实际含义按消息生产端约定确认。
 
 ```
-/skes/filter 的三种使用场景：
+/skes/filter 的主要使用场景：
 
 场景1：sep 主动推送工况数据给 skes-relay
         (action=post, data.type=filter_table)
 
   sep-CAN ──推送制动压力告警状态──> skes-relay
-  sep-CAN ──推送AEB控制指令──────> skes-relay
+  sep-AEB ──推送AEB控制指令──────> skes-relay
 
 场景2：sep 查询 skes-relay 上的属性值
         (action=request, data.type=query)
@@ -752,7 +764,7 @@ raw_data 存储的是图像的十六进制字符串数据：
   sep-AEB ──发布AEB激活指令──> skes-relay ──广播──> sep-制动控制
 ```
 
-#### 三种 data.type 的结构对比
+#### filter_table、query 与 AEB
 
 **filter_table（推送过滤工况）：**
 ```json
@@ -831,6 +843,83 @@ raw_data 存储的是图像的十六进制字符串数据：
 }
 ```
 
+#### vehicle（车型信息查询与推送）
+
+车型属性使用 `type="properties"`、`data.type="vehicle"`，属性数组沿用 `property_name`、`data_type`、`value`、`result` 或 `data` 字段。
+
+支持的标准属性名：
+
+| `property_name` | 含义 | `data_type` |
+| --- | --- | --- |
+| `VehicleBrand` | 品牌 | `string` |
+| `VehicleType` | 车辆类型 | `string` |
+| `VehicleModel` | 整机型号 | `string` |
+| `VehicleName` | 产品名称 | `string` |
+
+车型查询由后台经 skes-relay 发起并广播给 SEP；只有持有当前整机信息的应用回复，其他 SEP 不回复。请求中的 `msg_id` 必须在响应中原样返回。空 `data.data` 查询全部属性；只查型号时仅放 `VehicleModel`。单项不可用时该项 `result=-1` 且不带 `value`，其他项仍可成功返回。
+
+```json
+{
+  "msg_id": "uuid-vehicle-001",
+  "action": "request",
+  "type": "properties",
+  "data": {
+    "type": "vehicle",
+    "data": [{ "index": -1, "property_name": "VehicleModel", "data_type": "string" }]
+  }
+}
+```
+
+车型单向推送使用 `action="post"`，不带 `msg_id`，订阅方不回复。可只推送部分属性，值放在每个条目的 `data` 字段；接收方按 `property_name` 取用，不认识的属性名跳过。`VehicleModel` 不是封闭枚举；新增属性应追加新名称，不改变已有名称含义。
+
+```json
+{
+  "action": "post",
+  "type": "properties",
+  "data": {
+    "type": "vehicle",
+    "data": [{ "index": -1, "property_name": "VehicleModel", "data_type": "string", "data": "SW956L" }]
+  }
+}
+```
+
+`vehicle` 与 `query` 是不同类别：`vehicle` 查询的是整机属性；`query` 中同名的 `property_name` 仍表示工况属性。
+
+filter 属性项的通用字段规则：`index` 固定为 `-1`；`property_name`、`data_type` 必须存在，响应原样返回请求中的属性名。`data.type` 为 `query` 或 `vehicle` 的 response 项带属性时间 `ts` 和 `result`；`result=0` 表示成功，`-1` 表示读取失败或该车型属性不可用。成功项带 `value`，失败项不带；`post` 不带 `result` 或 `value`。`filter_table`、`AEB` 和车型 post 项用 `data` 携带值。
+
+---
+
+### 7.5 参数配置：/skes/config
+
+`/skes/config` 在 v0.12 加入，v0.14 继续定义其参数配置格式。界面把请求 PUB 到 skes-relay，relay 广播给 SEP；各 SEP 按 `data.target` 判断是否处理，回复沿同一 topic 广播。它不是按模块拆分的多个 topic。
+
+外层 `type="config"`，外层 `action` 为 `request` 或 `response`，`data.type="param"`，内层 `data.action` 为 `set` 或 `get`。请求和响应使用同一个 `msg_id`；`source`、`target`、内层 `action`、`type` 也要在响应中原样带回。
+
+`source` 和 `target` 标识参数会话的发起方与目标模块，不表示当前这一跳的发送端和接收端。SEP-AEB 使用 `target="aeb"`，且区分大小写。
+
+```json
+{
+  "msg_id": "uuid-config-001",
+  "action": "request",
+  "type": "config",
+  "data": {
+    "type": "param",
+    "action": "set",
+    "source": "ui",
+    "target": "aeb",
+    "data": [{ "name": "BrkCmd_Rear_X_Safe_Distance", "value": 2.5, "type": "float" }]
+  }
+}
+```
+
+`get` 的 `data` 为空数组表示查询目标下全部叶子参数；按名称查询时，每项只带 `name`。全部查询时，即使策略对象不可用，也回复空数组；按名称查询时，策略不可用的项以 `tips="strategy is unavailable"` 失败。get 成功响应项带当前 `value`、`type`、`code=0`、`desc="success"`、空 `tips`；失败项 `code=-1`、`desc="failed"`，不带 `value`，原因写入 `tips`。set 响应按规范示例返回名称和结果字段，不回传 `value`。SEP-AEB 的 get 类型为 `boolean`、`float`、`string`，数字统一返回 `float`；set 可用 `float`、`double`、`int`、`int8`、`int16`、`int32`、`int64`、`uint8`、`uint16`、`uint32`、`uint64`。布尔值必须是 JSON `true` 或 `false`。若请求的 `data` 不是数组，仍回复一项，`name` 为空字符串、`code=-1`、`tips="data must be an array"`。
+
+参数名是目标模块参数树内的叶子路径，不含模块名或固定根名；嵌套路径用英文句点分隔。SEP-AEB 的直接叶子示例为 `BrkCmd_Rear_X_Safe_Distance`，嵌套叶子示例为 `Dynamic_Y_Safe.Enable`。对象节点本身不可读写。
+
+处理约束：只有外层 `action=request`、外层 `type=config`、`data.type=param`、内层 action 为 `set/get`、`source` 非空且 `target` 匹配本模块时才处理。外层 type/action 和内层 type/action 比较不区分大小写；`target` 比较区分大小写。条件不满足时不改参数、不写配置、不响应。relay 会把请求副本也广播回发送方，发送方必须忽略该 `request` 副本；界面只接受 action、msg_id、source、target 都与本次请求匹配的 response。
+
+设置项逐项校验；单项校验失败不妨碍同一请求中的其他项。通过校验的设置立即应用并写入配置，不需重启；若 apply 或保存失败，本次已通过的项全部回滚。错误码目前只有 `0`（成功）和 `-1`（失败）。`tips` 取值包括 `unknown parameter`、`not a leaf parameter`、`type mismatch, should be float`、`type mismatch, should be boolean`、`type mismatch, should be string`、`missing name`、`missing value`、`missing type`、`failed to update`、`failed to apply`、`failed to save`、`data must be an array`、`strategy is unavailable`。规范说明 SEP-AEB 一般不做数值范围检查，也没有单独的范围错误码。
+
 ---
 
 ## 八、事件系统详解
@@ -850,7 +939,8 @@ raw_data 存储的是图像的十六进制字符串数据：
     │     └── source = "location"          位置相关告警
     │
     ├── type = "event"   普通事件（设备状态变化）
-    │     └── source = "usb"               U盘插拔
+    │     ├── source = "usb"               U盘插拔
+    │     └── source = "counterweight-recognition" 配重识别
     │
     └── type = "fault"   故障事件（系统异常）
           ├── source = "camera"            摄像头无画面
@@ -863,7 +953,7 @@ raw_data 存储的是图像的十六进制字符串数据：
 ### 8.2 事件公共字段与 status 枚举
 
 ```
-每个事件对象的公共字段：
+事件条目常见字段：
 
 ┌─────────────────────────────────────────────────────┐
 │  字段       类型      含义                           │
@@ -872,18 +962,52 @@ raw_data 存储的是图像的十六进制字符串数据：
 │  ts         int64    事件发生时间（毫秒，UTC）        │
 │  code       int      0=正常/无错误，非0=具体错误码    │
 │  desc       string   描述信息（可为空字符串）         │
-│  status     string   当前状态（见下方枚举）           │
+│  status     string   部分 alarm/event 类型使用         │
 │  data       any      各source特有的数据结构           │
 └─────────────────────────────────────────────────────┘
 
+`status` 按具体事件类型使用。v0.14 的 fault 示例和字段说明没有列出 `status`，不要把它当成所有事件的必填公共字段。alarm 示例列出 `normal`、`triggered`、`disabled`、`malfunction`，以及开关状态会用到的 `on/off`。
+
+⚠️ 规范内部存在时间值不一致：事件字段说明写时间戳为毫秒，但第 10 节部分示例使用 10 位值（如 `1652173828`）。这里保留单位说明，不把示例值当作毫秒格式的验证样例；需向消息生产端确认实际单位。
+
+事件类别还包括 `source="counterweight-recognition"`，其 `data` 包含摄像头通道和文本识别结果：
+
+```json
+{
+  "source": "counterweight-recognition",
+  "ts": 1652173828,
+  "code": 0,
+  "desc": "配重识别事件",
+  "status": "normal",
+  "data": {
+    "camera": { "channel": 1 },
+    "texts": [
+      {
+        "index": 0,
+        "box": {
+          "left_top": { "x": 1, "y": 2 },
+          "right_top": { "x": 10, "y": 2 },
+          "left_bottom": { "x": 1, "y": 20 },
+          "right_bottom": { "x": 10, "y": 20 }
+        },
+        "text": "10t",
+        "text_count": 3,
+        "score": 0.97
+      }
+    ]
+  }
+}
+```
+
+`text_count` 表示原始字符串长度；规范提示它可能因 UTF-8 编码而与字符数不同。修订记录提到“事件标题”修正，但正文未定义 `title` 字段；本解读不据此添加该字段。
+
+USB 普通事件的 `data` 为对象：`action` 表示本次 `inserted` 或 `removed`。规范中的 `actions` 数组只是列举可选值的说明，不应作为实际 payload 字段发送。
+
 status 枚举值及适用场景：
 
-  "normal"      → 系统正常运行（适用于所有source）
-  "triggered"   → 报警已触发（AEB、BSD、DMS、USB等）
-  "disabled"    → 功能被禁用（AEB被关闭等）
-  "malfunction" → 设备故障（摄像头、声光灯、雷达等）
-  "on"          → 开启状态
-  "off"         → 关闭状态
+  v0.14 在 alarm 字段说明中列出 normal / triggered / disabled / malfunction，
+  以及部分开关类告警使用的 on/off。具体含义由事件来源和业务约定决定；
+  这些值不能推为所有 source 通用的状态机。
 ```
 
 ### 8.3 AEB 事件完整字段解析
@@ -922,8 +1046,8 @@ data[i]（每个检测目标）：
   │
   ├── detected_position      检测到的人员/障碍物位置
   │     ├── origin_coords   参考原点坐标（摄像头位置）
-  │     ├── angle: float    极坐标角度（度）
-  │     ├── distance: float 极坐标距离（米）
+  │     ├── angle: float    极坐标角度（单位未说明）
+  │     ├── distance: float 极坐标距离（单位未说明）
   │     └── coords          检测物体坐标（world+pixel）
   │
   └── image                 检测时刻的图像帧
@@ -933,7 +1057,7 @@ data[i]（每个检测目标）：
         └── raw_data: str   图像十六进制数据
 ```
 
-#### AEB 坐标系可视化
+#### AEB 坐标字段示意（非规范轴定义）
 
 ```
 摄像头视角（鸟瞰图）：
@@ -949,16 +1073,25 @@ data[i]（每个检测目标）：
               ↑
               (detected_position.coords)
 
-world 坐标系（实际物理空间）：
-  x 轴 → 水平方向（向右为正）
-  y 轴 → 纵向方向（向前为正）
-  单位 → 米
+world 坐标：规范说明为物理空间坐标，单位米；未定义 x/y 轴方向和正负约定，需按相机标定与生产端约定解释。
 
 pixel 坐标系（图像像素）：
   x 轴 → 图像水平方向（向右递增）
   y 轴 → 图像垂直方向（向下递增）
   (0,0) 在图像左上角
 ```
+
+上面的 pixel 轴图采用常见图像坐标画法；v0.14 只定义 `pixel.x/y`，没有规定坐标原点和轴方向。
+
+#### 其他 alarm source 的字段与未定义项
+
+- **BSD**：事件级 `status` 示例为 `triggered`；`data` 是数组，每项带 `camera.id` 和 `camera.position`。示例位置包括 `right_side`、`rear`。
+- **radar**：`data` 是数组，元素含 `x`、`y`、`velocity_x`、`velocity_y`、`id` 和 `ts`；规范未说明这些坐标和速度字段的单位。
+- **camera**：`data` 是数组，元素含摄像头 `id` 和 `status`，示例状态为 `normal` 或 `malfunction`。
+- **sound_light_alarm**：示例 `data` 含 `sound_pressure_level`、`flashing_frequency` 和 `duration`。正文将声压级单位写为 dB、闪烁频率写为 Hz；`duration` 的说明同时出现秒和毫秒，单位不明确。正文提到安装位置字段 `positions`，但示例未展示该字段。
+- **location**：列在 alarm source 清单中，但本规范没有给出它的专属 `data` 结构。
+
+这些 source 的 `data` 字段、单位或未展示项应按实际生产端约定确认；不要从其他 source 的结构类推。
 
 ### 8.4 DMS 状态枚举详解
 
@@ -968,22 +1101,16 @@ DMS（Driver Monitoring System，驾驶员监控系统）
 states 数组包含当前检测到的所有异常状态：
 
   "face_not_detected"  → 未检测到人脸
-                          原因: 驾驶员不在位，或遮挡
   
   "eyes_closed"        → 眼睛闭合
-                          判断: 连续闭眼超过阈值时间则触发
   
   "yawning"            → 打哈欠
-                          判断: 嘴部开合幅度超过阈值
   
   "distraction"        → 注意力分散
-                          判断: 头部朝向偏离前方超过阈值
   
   "using_phone"        → 使用手机
-                          判断: 手持矩形物体+头部低垂
   
   "smoking"            → 吸烟
-                          判断: 手部到嘴部的重复动作
   
   "out_of_memory"      → 系统内存不足
                           注意: 这是系统状态，非驾驶员行为
@@ -1024,30 +1151,18 @@ object_detection 故障子类型（type字段）：
 
 ## 九、完整交互流程图
 
-### 9.1 系统启动时序
+### 9.1 通信端点角色
 
 ```
-系统启动顺序：
-
-t=0  skes-relay 启动
-       ├── nn_bind(19225)   ← 开始监听 sep 的消息
-       └── nn_bind(19226)   ← 准备向 sep 广播
-
-t=1  各 sep 启动
-       ├── nn_connect(19225)  ← 连接发送端口
-       ├── nn_connect(19226)  ← 连接接收端口
-       └── 发送 /skes/version 进行版本协商
-
-t=2  版本协商完成后
-       └── 各 sep 开始定期发送 /skes/heartbeat
-
-t=3  业务数据开始传输
-       ├── CAN采集sep  周期性发送 /skes/dev/data
-       ├── GPS sep     周期性发送 /skes/location
-       └── AI sep      按需发送 /skes/event 和 /skes/camera
+skes-relay：nn_bind(19225) 绑定 SUB；nn_bind(19226) 绑定 PUB
+界面和 SEP：nn_connect(19225) 使用 PUB；nn_connect(19226) 使用 SUB
 ```
 
-### 9.2 AEB 触发完整流程
+PDF 规定端点角色，但没有规定启动先后顺序。版本和心跳细节指向独立规范文件；本 PDF 没有规定协商时点或心跳周期。
+
+### 9.2 AEB 业务流程示意（非规范时序）
+
+以下流程是帮助理解的示意，v0.14 只定义相关 topic 和 payload，不规定摄像头、算法、制动控制之间的内部执行顺序。
 
 ```
 场景：前方摄像头检测到障碍物，触发AEB制动
@@ -1099,12 +1214,7 @@ t=3  业务数据开始传输
 │            │              │
 │           是              │
 │            ↓              │
-│  3. 解析 payload          │
-│     提取 id 字段          │
-│     id 是发给我的吗?       │─── 否 ──> ⚠️ 丢弃，不处理！
-│            │              │
-│           是              │
-│            ↓              │
+│  3. 按 topic、type 和该消息的目标约定判断是否处理 │
 │  4. 检查 action           │
 │     post?    → 执行对应业务│
 │     request? → 处理并response
@@ -1118,6 +1228,8 @@ t=3  业务数据开始传输
 ## 十、数据类型与编码规则
 
 ### 10.1 完整数据类型表
+
+表中字节宽度描述类型在二进制字段中的逻辑宽度；JSON 是 UTF-8 文本，JSON 数字和布尔值本身不按这些字节宽度存储。
 
 | 类型名 | 字节数 | 有符号 | 值域 | JSON中的表示 |
 |--------|--------|--------|------|-------------|
@@ -1140,17 +1252,19 @@ t=3  业务数据开始传输
 ### 10.2 时间戳规范
 
 ```
-协议中所有时间戳统一标准：
+通用 payload 字段 `ts` 的规范定义：
 
-  基准：Unix时间（1970-01-01 00:00:00 UTC）
+  基准：计算机元年（1970-01-01 00:00:00 UTC）
   单位：毫秒（ms）
   类型：int64
+
+注意：事件章节部分示例含 10 位时间值，与字段说明的毫秒单位不一致，详见 §8.2；实际事件单位应向生产端确认。
 
 实际值示例：
   1639535683010 ms
   = 1639535683.010 秒
-  = 2021-12-15 02:54:43.010 UTC
-  = 2021-12-15 10:54:43.010 北京时间（UTC+8）
+  = 2021-12-15 02:34:43.010 UTC
+  = 2021-12-15 10:34:43.010 北京时间（UTC+8）
 
 C语言获取方法：
   struct timespec ts;
@@ -1162,12 +1276,12 @@ C语言获取方法：
   正确 → 使用毫秒级时间戳，需要 × 1000 或用 clock_gettime
 ```
 
-### 10.3 UUID 规范
+### 10.3 UUID 格式示例
 
 ```
-协议中 id 和 msg_id 字段建议使用 UUID v4：
+规范建议相关标识使用 UUID，但没有指定 UUID 版本：
 
-格式：xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+常见格式：xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 示例：550e8400-e29b-41d4-a716-446655440000
       2841f290-e170-11ec-99d2-4b4f83e67c3f
 
@@ -1187,22 +1301,17 @@ Python生成方法：
 ### 10.4 JSON 压缩传输
 
 ```
-协议要求：JSON传输时去掉不必要的空格和换行
+规范建议通常压缩 JSON payload，去掉不必要的格式字符和空格；这是传输建议，不是改变 JSON 语义的要求。
 
 原始（可读）：
   {
-      "version": "1.0",
+      "version": "",
       "id": "uuid",
       "ts": 1639535683010
   }
 
 压缩（传输）：
-  {"version":"1.0","id":"uuid","ts":1639535683010}
-
-节省效果：
-  原始: 约70字节
-  压缩: 约48字节
-  节省: ~30%
+  {"version":"","id":"uuid","ts":1639535683010}
 
 C语言压缩方法：
   使用 cJSON 库时：
@@ -1218,26 +1327,22 @@ C语言压缩方法：
 ### 11.1 必须遵守的硬性规则
 
 ```
-Rule 1: 广播消息必须先判断是否发给自己
-  ❌ 错误：收到消息直接执行
-  ✅ 正确：检查消息中的目标ID，只处理发给本sep的消息
+Rule 1: 按具体消息约定判断是否由本模块处理
+  ❌ 错误：收到消息直接执行，或把通用 id 当作路由条件
+  ✅ 正确：例如 /skes/config 按 data.target 判断；其它 topic 按各自约定处理
   
   风险等级：🔴 极高
   后果：误触发OTA升级，可能导致系统损坏
 
-Rule 2: 时间戳必须是毫秒级
+Rule 2: 通用时间戳按规范使用毫秒
   ❌ 错误：ts = time(NULL)              // 秒级，差1000倍
-  ✅ 正确：ts = getMilliseconds()       // 毫秒级
+  ✅ 正确：通用 ts 使用毫秒级；事件示例的 10 位值存在规范内部不一致，需向生产端确认
   
   风险等级：🟡 中等
   后果：时序分析错误，事件排序混乱
 
-Rule 3: id字段不能填入未知值
-  ❌ 错误：id = "unknown"
-  ✅ 正确：id = "" 或 id = "具体的sep-uuid"
-  
-  风险等级：🟡 中等
-  后果：消息可能被skes-relay丢弃
+Rule 3: id 不作为 topic 路由条件
+  规范允许 id = ""；不要仅凭 id 判断消息是否发给本模块
 
 Rule 4: request的msg_id必须唯一
   ❌ 错误：每次request都用固定的msg_id
@@ -1265,20 +1370,15 @@ Rule 6: CAN数据的size字段是原始字节数
 
 ```
 建议1：高频CAN数据使用二进制格式
-  场景：CAN采集频率 > 100Hz
   方法：使用 /skes/dev/data/raw 而非 /skes/dev/data
-  效果：CPU占用下降约60%，传输量下降约70%
+  依据：v0.14 推荐工况数据使用二进制格式，以提升性能并降低 CPU 和传输开销；具体收益应按设备实测
 
 建议2：图像数据按需携带
-  场景：摄像头帧率30fps，但只有触发报警时才需要图像
-  方法：正常时 raw_data = ""，报警时才填充图像数据
-  效果：避免每帧都传输大量图像数据
+  这是带宽控制建议，不是 v0.14 对图像发送时机的要求；是否携带以及何时携带由业务约定
 
 建议3：data数组批量发送
   场景：短时间内有多个CAN帧需要上报
-  方法：将多帧打包到一个消息的data数组中发送
-  ❌ 低效：每个CAN帧单独发一条消息（频繁的nanomsg调用）
-  ✅ 高效：100ms内的帧打包成一条消息发送
+  方法：v0.14 允许在 data 数组中同时发送多个 CAN 包；批次和发送周期按时延、负载要求实测确定
 
 建议4：JSON压缩传输
   已在规范中要求，使用 cJSON_PrintUnformatted()
@@ -1287,10 +1387,11 @@ Rule 6: CAN数据的size字段是原始字节数
 ### 11.3 调试技巧
 
 ```
-技巧1：订阅所有消息进行监控
+技巧1：按帧格式订阅消息
   // 创建一个监控sep，订阅所有topic（不过滤）
   // 将收到的所有消息打印到日志
-  sub.subscribe("")  // 空字符串表示接收所有
+  // 空前缀表示接收全部已转发帧
+  // 单 topic 前缀：[topic_len:1B][topic]
 
 技巧2：区分两个ts字段
   外层 ts = 消息发送时的时间（消息层面）
@@ -1321,7 +1422,7 @@ Rule 6: CAN数据的size字段是原始字节数
 
 Step 1: 确定通信需求
   ├── 数据方向？→ sep（激光雷达sep） → skes-relay
-  ├── 触发方式？→ 周期性推送（100ms一次）
+  ├── 触发方式？→ 周期性推送（频率由新 topic 的业务需求确定）
   ├── 数据量？ → 点云数据，较大，考虑压缩
   └── 是否需要回复？→ 否，单向推送
 
@@ -1334,7 +1435,7 @@ Step 3: 设计 data.type 枚举
 
 Step 4: 设计 data 对象结构（以point_cloud为例）
   {
-    "version": "1.0",
+    "version": "",
     "id": "sep-lidar-uuid",
     "ts": 时间戳,
     "action": "post",
@@ -1378,7 +1479,7 @@ alarm 类型下新增：
         "trigger": true,
         "type": "obstacle_too_close"  // 扩展：报警子类型
       },
-      "distance": 0.5,               // 障碍物距离（米）
+      "distance": 0.5,               // 障碍物距离（单位未说明）
       "angle": 15.0,                 // 方向角（度）
       "velocity": -2.3               // 相对速度（m/s，负=靠近）
     }
@@ -1505,7 +1606,7 @@ fault 类型下新增：
 │                        SKES 通信协议总览                                │
 ├────────────────────────────────────────────────────────────────────────┤
 │                                                                        │
-│  物理层：nanomsg (PUB/SUB/XPUB/XSUB)                                  │
+│  物理层：nanomsg AF_SP_RAW（PUB/SUB）                                  │
 │  ┌──────────────┐                    ┌──────────────┐                 │
 │  │              │ ──port:19225 pub──>│              │                 │
 │  │  各 sep 程序  │                    │  skes-relay  │                 │
@@ -1513,7 +1614,7 @@ fault 类型下新增：
 │  └──────────────┘                    └──────────────┘                 │
 │                                                                        │
 ├────────────────────────────────────────────────────────────────────────┤
-│  帧格式：[topic_size:1B][topic:nB][payload_size:4B,LE][payload:mB]     │
+│  帧格式：[topic_len:1B][topic:nB][payload_len:4B,LE][payload:mB]      │
 ├────────────────────────────────────────────────────────────────────────┤
 │                                                                        │
 │  Topic 与数据方向：                                                     │
@@ -1523,29 +1624,31 @@ fault 类型下新增：
 │    /skes/dev/data/raw    工况二进制           action=post              │
 │    /skes/location        GPS位置             action=post              │
 │    /skes/event           事件上报            action=post              │
-│      └── type=alarm   告警(aeb/bsd/dms/radar/camera/sound_light_alarm)│
-│      └── type=event   普通事件(usb)                                    │
-│      └── type=fault   故障(camera/communication/object_detection/data) │
+│      └── type=alarm   告警(aeb/bsd/dms/radar/camera/sound_light_alarm/location)│
+│      └── type=event   普通事件(usb/counterweight-recognition)         │
+│      └── type=fault   故障(camera/sound_light_alarm/object_detection/data/communication)│
 │                                                                        │
 │  sep <═══════════════════════════════════════> skes-relay             │
-│    /skes/version         版本协商            request/response         │
-│    /skes/heartbeat       心跳保活            broadcast/post           │
-│    /skes/camera          目标检测            action=post              │
+│    /skes/version         版本（格式见独立规范）                       │
+│    /skes/heartbeat       心跳（格式见独立规范）                       │
+│    /skes/camera          摄像头数据          方向见具体业务            │
 │      └── type=object_detection (bsd/aeb/dms等)                        │
 │    /skes/filter          属性过滤/查询       post/request/response    │
 │      └── data.type=filter_table  推送工况属性                          │
 │      └── data.type=query         查询属性（需response）                 │
 │      └── data.type=AEB           推送AEB控制指令                        │
+│      └── data.type=vehicle       查询/推送车型属性                      │
+│    /skes/config          参数配置            request/response         │
 │                                                                        │
 ├────────────────────────────────────────────────────────────────────────┤
 │  Payload 通用外层：                                                     │
-│    version(str) | id(str,UUID) | ts(int64,ms) |                       │
-│    msg_id(str,仅request/response) | action(str) | type(str) | data    │
+│    version(str) | id(str,可空) | ts(int64,ms) |                        │
+│    msg_id(str,request/response必需) | action | type | data              │
 ├────────────────────────────────────────────────────────────────────────┤
 │  数据类型：boolean/int8/16/32/64/uint8/16/32/64/float/double/          │
 │           string/object/array/binary(Base64)                           │
 │  字符编码：UTF-8                                                        │
-│  数值端序：小端（Little-Endian）                                         │
+│  payload_len：4字节小端；topic_len：1字节，无端序问题                    │
 │  时间戳：  Unix时间，毫秒，UTC                                           │
 └────────────────────────────────────────────────────────────────────────┘
 ```
@@ -1567,8 +1670,10 @@ fault 类型下新增：
 | 推送工况属性 | `/skes/filter` | post | "properties"（data.type="filter_table"） |
 | 查询属性值 | `/skes/filter` | request | "properties"（data.type="query"） |
 | AEB控制指令 | `/skes/filter` | post | "properties"（data.type="AEB"） |
+| 查询/推送车型属性 | `/skes/filter` | request/post | "properties"（data.type="vehicle"） |
+| 查询/设置模块参数 | `/skes/config` | request | "config"（data.type="param"） |
 
 ---
 
-*本文档基于 SKES通信规范 v0.8 整理 | 版权归树根科技所有*
-*文档版本: v1.0 | 整理时间: 2026-02-26*
+*本文档基于《SKES基于nanomsg的通信规范》v0.14 整理。*
+*文档版本：v1.1 | 更新日期：2026-12-02*

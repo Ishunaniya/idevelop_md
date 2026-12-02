@@ -3,6 +3,7 @@
 > 通信基线：SKES `main_ui@abea969`，叉车 `forklift`。原稿从 `v0.1.0.3.alpha26` 开始记录工时、里程、亮度和语言；目标固件以配套版本为准。
 > 文档面向：skes-ui (Qt5) 开发人员  
 > 维护人：yuping.liu（dataengine 侧）
+> 通用规范现有 [SKES v0.14 PDF](../../../SKES基于nanomsg的通信规范.pdf) 和[协议解读](../../references/skes-protocol/SKES通信协议解读.md)。本指南描述 `main_ui@abea969` 实现基线；v0.14 未定义本指南使用的 `cmd_control` 载荷，不能据此直接替换本文消息字段。
 
 ---
 
