@@ -8,6 +8,8 @@
 
 本报告对应 `rtms_sdk/apps/bs_client_heavy_truck/` 在 `bc60961e` 的源码；跨项目关系见[源码分析总览](../源码分析总览.md)。下文原章节编号保留，先用概述、目录、架构、模块和流程五节建立整体脉络。
 
+交付包与源码基线、现场故障证据及待办见[换电功能交接资料复核报告](../../electric_station_truck_cn/换电功能交接资料复核报告.md)。
+
 - [项目概述](#project-overview)
 - [源码目录总览](#source-overview)
 - [核心架构设计](#core-architecture)
