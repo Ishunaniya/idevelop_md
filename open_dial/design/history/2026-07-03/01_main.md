@@ -1,5 +1,7 @@
 # 01 — main.c + _public.h
 
+> 历史基线：`open_dial v1.28.5`（`01f4e3e`）。详见[总览](00_总览.md)。
+
 ## 一、文件职责概述
 
 - **`main.c`**：程序入口。负责：网卡等待、启动期配置读取、SIM 状态读取、单实例检查、SIGCHLD/SIGINT 信号安装、CFUN 限频重置、版本号写文件、日志系统初始化、CP dump 捕获安装，最后进入 `dial_loop()` 运行期主循环（`main.c:264-405`）。
@@ -12,44 +14,44 @@
 |---|---|---|
 | `LOG_TAG` | `"DIAL"` | 日志标签（`_public.h:30`） |
 | `LOG_NDEBUG` | `1` | 关闭 debug 日志（`_public.h:31`） |
-| `DATA_CALL_APN_PUBLIC` | `6` | 公网 APN profile 索引（`_public.h:35`）。**对应 CLAUDE.md 强约定：APN profile 必须绑 6，不能写 1** |
-| `DATA_CALL_ID_PUBLIC` | `1` | 公网 data call id（`_public.h:36`） |
-| `APN_NAME_PUBLIC` | `"apnpublic"` | 公网 APN 名（`_public.h:37`） |
+| `DATA_CALL_APN_PUBLIC` | `6` | 公网 APN profile 索引（`_public.h:35`）。`set_apn()` 与 `dial_loop()` 都使用此索引（`apn/apn.c:338,362`、`dial.c:293,369`） |
+| `DATA_CALL_ID_PUBLIC` | `1` | 公网 data call ID 常量，用于初始化旧全局 `g_callid`（`_public.h:36`、`data_call/data_call.c:5`）。`dial_loop()` 用局部 ID 4（`dial.c:273`） |
+| `APN_NAME_PUBLIC` | `"apnpublic"` | 历史公网 APN 名宏（`_public.h:37`）。`set_apn()` 未匹配时写空 APN（`apn/apn.c:348-362`） |
 
 ### main.c
 | 宏/变量 | 值 | 含义 |
 |---|---|---|
 | `MAIN_VERSION` | `1` | 主版本（`main.c:22`） |
 | `SUB_VERSION` | `28` | 子版本（`main.c:23`） |
-| `PATCH_VERSION` | `5` | 补丁版本（`main.c:24`）。**注意：CLAUDE.md 头部声明 V1.28.3，此处为 1.28.5，与最新提交 `01f4e3e … 版本号1.28.5` 一致；CLAUDE.md 版本头未同步更新（偏差见 00_总览）** |
+| `PATCH_VERSION` | `5` | 补丁版本（`main.c:24`）。版本宏与基线提交 `01f4e3e` 一致 |
 | `exit_count` | `static int 0` | 退出计数缓存（`main.c:26`） |
-| `MAX_CALLS` | `10` | CFUN 最大调用次数（`main.c:28`） |
+| `MAX_CALLS` | `10` | CFUN 尝试次数上限（`main.c:28`） |
 | `MIN_INTERVAL` | `600` | CFUN 最小调用间隔（秒）（`main.c:29`） |
-| `CFUN_FILE` | `/tmp/cfun_count.txt` | 调用次数持久化文件（`main.c:30`） |
-| `TIME_FILE` | `/tmp/cfun_last_call.txt` | 上次调用时间文件（`main.c:31`） |
+| `CFUN_FILE` | `/tmp/cfun_count.txt` | 保存尝试次数（`main.c:30`） |
+| `TIME_FILE` | `/tmp/cfun_last_call.txt` | 保存上次尝试开始时的系统运行秒数（`main.c:31,101,115`） |
 
 ## 三、逐函数分析
 
 ### `double get_system_uptime()` （`main.c:34-45`）
-- 打开 `/proc/uptime`，`fscanf("%lf")` 读第一个字段（系统运行秒数），`fclose`，返回。失败返回 0。
-- **潜在点**：`fscanf` 返回值未检查；文件打开失败仅 `perror` 返回 0，调用方 `restart_cfun` 用它做间隔判断，返回 0 会让 `current_time - last_call_time` 变负，从而**跳过**限频（不足 600 秒判定成立而拒绝调用）——实际是趋于保守（不调用），非破坏性。
+- 打开 `/proc/uptime`，`fscanf("%lf")` 读第一个字段（系统运行秒数），`fclose` 后返回。打开失败时 `perror` 并返回 0。若上次时间值正常且非负，此时 `current_time - last_call_time <= 0`，会被 600 秒间隔检查拒绝。
+- `fscanf` 转换失败时可能返回未初始化的 `uptime`（`main.c:41-44`）。
 
 ### `double read_last_call_time()` （`main.c:49-59`）
-- 读 `TIME_FILE`，文件不存在返回 0；否则 `fscanf("%lf")` 返回值。返回值未检查。
+- 读 `TIME_FILE`，打开失败时返回 0。`fscanf("%lf", &last_call)` 的返回值未检查，转换失败时可能返回未初始化的 `last_call`。
 
 ### `void write_last_call_time(double current_time)` （`main.c:62-68`）
 - 以 `"%.0f"` 写入 `TIME_FILE`。打开失败静默返回。
 
 ### `int read_cfun_count()` / `void write_cfun_count(int count)` （`main.c:71-90`）
-- 读/写 `CFUN_FILE` 中的整数调用计数。文件不存在读返回 0。
+- 读/写 `CFUN_FILE` 中的整数尝试计数。读取时 `count` 初始化为 0，打开失败或未读到整数时返回 0。写文件打开失败时静默返回。
 
 ### `void restart_cfun()` （`main.c:93-117`）
 - CFUN 限频重置逻辑：
-  - `read_cfun_count() >= MAX_CALLS(10)` → `log_to_file` 记录并 return（`main.c:96-99`）。
+  - `read_cfun_count() >= MAX_CALLS(10)` → 调用 `log_to_file` 后返回（`main.c:96-99`）。
   - `get_system_uptime() - read_last_call_time() < MIN_INTERVAL(600)` → 拒绝（`main.c:103-106`）。
-  - 满足则 `Ql_SendAT("AT+CFUN=0")` → `sleep(5)` → `Ql_SendAT("AT+CFUN=1")`（`main.c:109-111`），随后 `write_cfun_count(count+1)`、`write_last_call_time(current_time)`（`main.c:114-115`）。
-- **调用 SDK/系统 API**：`Ql_SendAT`（返回值未检查）。
-- **注意**：此限频用的是 `/proc/uptime`（单调递增，重启归零），跨重启计数持久化在 `/tmp`（`/tmp` 通常 tmpfs，重启即清空 → 重启后计数与时间均归零，限频失效于重启后首次）。**需实测确认 `/tmp` 是否 tmpfs**。
+  - 满足则 `Ql_SendAT("AT+CFUN=0")` → `sleep(5)` → `Ql_SendAT("AT+CFUN=1")`（`main.c:109-111`），随后尝试写回 `count+1` 和发送前取到的 `current_time`（`main.c:101,114-115`）。两条 AT 命令的返回值均未检查，计数反映的是尝试。
+- `Ql_SendAT` 是本地 `serial_atcmd` 封装，经 `run_cmd()` 打印 `EXEC:` 后调用 `system()`（`test_utils/test_utils.c:405-420`）。`log_to_file` 在此版本为空实现，限频拒绝原因和末尾的重置消息无输出（`main.c:97,104,116`、`misc.c:350-353`）。
+- 时间基准是本次系统启动后的运行秒数。时间文件打开失败时以 0 为基准，系统运行不足 600 秒时仍会拒绝首次尝试。若重启清理 `/tmp`，累计次数会归零。若文件保留，旧时间仍属于上一次启动，新启动初期的时间差可能为负。设备上 `/tmp` 的保留行为待实测。
 
 ### `#if 0` 段 `stop_cfun`/`start_cfun`（`main.c:119-158`）
 - 已被 `#if 0` 禁用，不参与编译。
@@ -65,7 +67,7 @@
 
 ### `void write_version_log(...)` （`main.c:189-198`）
 - 以 `"Version: %d.%02d.%d\r\n"` 写入指定文件（main 调用时传 `/tmp/dial_version`）。
-- **注意**：版本行用 `\r\n`（CRLF）。这是写 `/tmp/dial_version` 供 `cat` 查看，非 DNS 文件，无 CLAUDE.md 中"DNS 用纯 LF"约束冲突。
+- 文件打开失败时 `perror` 后返回，启动流程继续（`main.c:190-195,327-329`）。
 
 ### `static int is_interface_present(const char *ifname)` （`main.c:202-225`）
 - `socket(AF_INET, SOCK_DGRAM, 0)`；`strncpy(ifr.ifr_name, ifname, IFNAMSIZ-1)`；`ioctl(sock, SIOCGIFINDEX, &ifr)>=0` 返回 1 否则 0；`close(sock)`。
@@ -81,37 +83,35 @@
 ### `int main(int argc, char *argv[])` （`main.c:264-405`）
 主流程顺序：
 1. `wait_for_interface("ecm0", 30)`：失败则 `sleep(2); return -1`（`main.c:277-286`）。
-2. `read_config()`（读配置）、`check_sim_status()`（读 SIM）、`g_config.signal_strength = get_signal_csq()`、`g_config.ql_netd_status = 0`、`print_config()`（`main.c:290-295`）。
+2. `read_config()` 读配置，`check_sim_status()` 调用 `sim_init()`，成功后查 ICCID，将返回结果放入 `g_config.sim_status`（`reboot_conf/dial_reboot_conf.c:108-122`）。随后读取 CSQ、将 `g_config.ql_netd_status` 置 0 并打印配置（`main.c:290-295`）。
 3. 单实例：`check_pid_running(-1)` 为真 → 打印并 `exit(EXIT_FAILURE)`（`main.c:299-302`）。
-4. 安装 SIGCHLD：`sa.sa_flags = SA_RESTART | SA_NOCLDSTOP`（`main.c:305-312`）。
-   - **潜在点**：`sa` 为栈变量，仅设置了 `sa_handler`/`sa_mask`/`sa_flags`，未显式清零其余字段（`sa_restorer` 等），一般无害。
-5. `exit_count = read_exit_count()`；若 `>=20`：重置为 0 写回，`restart_cfun()`（`main.c:315-323`）。
+4. 安装 SIGCHLD，`sa.sa_flags = SA_RESTART | SA_NOCLDSTOP`，`sigaction` 失败时 `exit(1)`（`main.c:305-312`）。
+5. `exit_count = read_exit_count()`。若 `>=20`，先尝试将 0 写回，再调用限频的 `restart_cfun()`（`main.c:315-323`）。基线源码里只有这处计数写回，计数增加和外部保活逻辑未见于此提交的源码。
 6. `ALOGI` 打印版本 + `write_version_log("/tmp/dial_version", …)`（`main.c:325-327`）。
 7. `p_dial_mng = dial_mng_new()`，失败 return -1（`main.c:329-333`）。
 8. `signal(SIGINT, sig_handler)`（`main.c:334`）。`SIGTERM` 被注释掉（`main.c:335`）。
-9. `log_init()`（日志系统初始化，注释称自动检查挂载/空间，不满足降级控制台）、`dial_log("Program started …")`、`setup_cp_dump_capture()`（`main.c:340-342`）。
+9. `log_init()` 即时检查 `/media/sdcard` 挂载和可用空间（至少 500 MiB），检查未通过时仅输出控制台（`logger_sd.c:19-22,88-118,426-454`）。随后记录启动日志并调用 `setup_cp_dump_capture()`（`main.c:340-342`）。
 10. `p_dial_mng->dial_st = dial_stat_none`（`main.c:344`）。
 11. `#if 0` 段的 ql_rild 检查被禁用（`main.c:349-370`）。
-12. **Keep-alive 预检**（`main.c:375-394`）：若 `test_can_ping_google(NULL)` 通 → `update_network_status(1)`，进入 `while(1)` 监视：ping 通则 `sleep(6)` 且 `retry_cnt=0`；ping 失败 `retry_cnt++`，`>10` 时 break 去重拨，否则 `sleep(1)`。
-    - **注意/偏差**：注释写"org 10 --> 600次10分钟"（`main.c:387`），但代码实际阈值是 `>10`（约 10 秒连续失败），**代码与注释描述不一致，实际为 10 次**。
-13. `update_network_status(0)`（`main.c:398`）。
-14. `dial_loop(on_network_connected, NULL)`（`main.c:401`），返回后 `log_close(); return 0`（`main.c:403-404`）。
+12. **Keep-alive 预检**（`main.c:375-394`）：若 `test_can_ping_google(NULL)` 成功，调用 `update_network_status(1)` 后持续监视。成功则 `sleep(6)` 并清零 `retry_cnt`，失败则递增计数，前 10 次各 `sleep(1)`，连续第 11 次失败时跳出。注释中的「600 次/10 分钟」与实际阈值不符（`main.c:387`）。探测本身使用 `ping -c 1 -W 2`，耗时随失败类型而变化（`misc.c:605-611`）。该监视循环不读取 SIGINT 标志。
+13. 预检失败或保活退出后，调用 `update_network_status(0)`（`main.c:398`）。
+14. `dial_loop(on_network_connected, NULL)`（`main.c:401`）。源码保留调用后的 `log_close(); return 0`，基线 `dial_loop()` 的退出分支直接调用 `exit()`（`main.c:403-404`、`dial.c:436-445,473-486,843-862`）。
 
 ## 四、关键分支/阈值
 
 | 位置 | 阈值/分支 |
 |---|---|
 | `main.c:277` | ecm0 网卡等待超时 30s，失败 return -1 |
-| `main.c:316` | `exit_count >= 20` → 触发 CFUN 重置 |
-| `main.c:96` | CFUN 累计调用 `>= 10` 拒绝 |
+| `main.c:316` | `exit_count >= 20` → 清零后尝试 CFUN 重置 |
+| `main.c:96` | CFUN 记录的累计尝试次数 `>= 10` 时拒绝 |
 | `main.c:103` | CFUN 调用间隔 `< 600s` 拒绝 |
-| `main.c:387` | keep-alive 连续 ping 失败 `> 10` 次退出监视去重拨 |
+| `main.c:387` | keep-alive 连续第 11 次 ping 失败时进入重拨流程 |
 
 ## 五、潜在问题 / 需实测确认
 
-1. **版本号双源**：`main.c` 宏为 1.28.5，CLAUDE.md 头声明 1.28.3。以 `main.c` 编译产物为准（`/tmp/dial_version` 会写 1.28.5）。
-2. **CFUN 限频跨重启失效**：计数/时间文件在 `/tmp`，若为 tmpfs 则重启清零。**需实测 `/tmp` 挂载类型**。
-3. **`fscanf` 返回值全部未检查**（`get_system_uptime`/`read_last_call_time`/`read_cfun_count`）：文件内容异常时读到未初始化/旧值，实际风险偏保守（趋向不触发 CFUN）。
-4. **keep-alive 阈值注释与代码不符**（`main.c:387`）：注释宣称 600 次/10 分钟，实际 `>10`。
-5. `check_pid_running` 形参未用，单实例判据完全依赖 `check_process("dial") >= 2` 的语义（见 03_misc 核对）。
-6. `restart_cfun` 里 `Ql_SendAT` 返回值未检查；`AT+CFUN=0/1`（非 1,1），只射频重置不整机复位。
+1. **版本基线**。`/tmp/dial_version` 写入成功时为 `Version: 1.28.5`。基线提交未跟踪 `CLAUDE.md`。
+2. **CFUN 跨重启行为**。需实测 `/tmp` 是否保留计数与时间文件。即使文件保留，记录的时间仍是上次启动的运行秒数。
+3. **`fscanf` 返回值未检查**。`get_system_uptime` 和 `read_last_call_time` 的转换失败路径可能使用未初始化的值。`read_cfun_count` 的默认值为 0，转换失败时会放宽累计次数限制。
+4. **keep-alive 阈值和 SIGINT**。`main.c:387` 的注释与连续第 11 次失败退出的行为不符。保活期间收到 SIGINT 仅会置标志，须进入 `dial_loop()` 并到达其主循环后才走 SIGINT 清理分支。
+5. `check_pid_running` 的 PID 形参未用，单实例判据依赖 `check_process("dial") >= 2`。设备上的 `pgrep -x` 识别行为见 [03_misc](03_misc.md)。
+6. `restart_cfun` 发送开关射频的两条 AT 命令，未根据返回值判断操作是否成功，限频计数仍会尝试写回。

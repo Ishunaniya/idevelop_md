@@ -1,10 +1,12 @@
 # 06 — apn/apn.c + apn/apn.h
 
+> 历史基线：`open_dial v1.28.5`（`01f4e3e`）。详见[总览](00_总览.md)。
+
 ## 一、文件职责概述
 
-APN 配置管理：从 `/usr/dial/apn.json` 按 ICCID **精确匹配** APN 记录，写入模组的公网 profile `DATA_CALL_APN_PUBLIC(=6)`；未命中则写空 APN 让模组自动选。文件头仍标注 sample `m_data_call.c`，含若干 sample 测试函数（`item_*`）与实际使用函数混杂。
+APN 配置从 `/usr/dial/apn.json` 读取，按 ICCID 精确匹配记录，写入模组的公网 profile `DATA_CALL_APN_PUBLIC`（6，`_public.h:35`）。未命中时向同一 profile 写入空 APN，设计意图是让模组自动选择。文件开头保留 `m_data_call.c` 示例的标记和部分示例函数。
 
-> 注意：`apn.c:26` 与 `dial.c:114` 各有一个 `data_call_service_error_cb`。**dial.c 的是 `static`（文件内私有），apn.c 的是非 static 但无任何调用者**，故不构成链接冲突（已核对：Makefile 用 `find -name '*.c'` 编译全部源文件，两者共存但 dial.c 的 static 版遮蔽，运行期注册的是 dial.c 内的 static 版）。
+`apn.c:26` 的 `data_call_service_error_cb()` 仅被同文件的示例注册函数引用（`apn.c:46-59`）。运行期在 `dial.c:325` 注册的是 `dial.c:114-118` 的同名 `static` 回调，两者具有不同的链接作用域。
 
 ## 二、关键数据结构、宏（apn.h）
 ```c
@@ -13,12 +15,12 @@ typedef struct { char iccid[32]; char apn[32]; char usr_name[32]; char pwd[32]; 
 | 宏 | 值 |
 |---|---|
 | `APN_JSON_NAME` | `"apn.json"`（apn.h:77） |
-| `APN_NAME_PUBLIC` | `"apnpublic"`（apn.h:78，与 _public.h:37 重复定义，值相同） |
+| `APN_NAME_PUBLIC` | `"apnpublic"`（`apn.h:78` 与 `_public.h:37` 重复定义，值相同，基线源码中未使用此宏） |
 
 ## 三、逐函数分析
 
 ### sample 函数（运行期不调用）
-- `data_call_service_error_cb`（`apn.c:26-29`）：仅 printf。**同名冲突见上**。
+- `data_call_service_error_cb`（`apn.c:26-29`）：仅打印服务异常提示。
 - `item_ql_data_call_init/set_service_error_cb/deinit`（`apn.c:31-74`）：sample 菜单封装。
 - `dump_data_call_config`（`apn.c:76-131`）：打印 param 的 apn_id/ip_version/reconnect_mode/interval。
 - `item_ql_data_call_get_list`（`apn.c:133-155`）：`ql_data_call_get_list` 打印实例列表。
@@ -27,36 +29,33 @@ typedef struct { char iccid[32]; char apn[32]; char usr_name[32]; char pwd[32]; 
 
 ### `apn_obj_t *apn_load_from_json(char *json_path, int *p_apn_count)`（`apn.c:190-297`）
 - `fopen` → `fseek/ftell` 求长度 → `malloc(len+1)` → `fread`（校验读取字节数）→ `str[len]='\0'` → `json_tokener_parse`。
-- 取 `"apn"` 数组，`malloc(sizeof(apn_obj_t)*json_len)` 并 memset，`*p_apn_count=json_len`。
-- 逐条 `json_object_object_get_ex` 取 `apn/iccid/usrname/pwd`，`strncpy` 到结构体（带截断+补 `\0`）。`supplier` 仅读不存。
+- 先将 `*p_apn_count` 置零。取根对象的 `"apn"` 成员，用 `json_object_array_length()` 读长度。长度大于零时分配并清零 `apn_obj_t` 数组，将长度写回 `*p_apn_count`。
+- 逐条用 `json_object_object_get_ex()` 取 `apn`、`iccid`、`usrname`、`pwd`。每个字段最多复制 31 字节并补 `\0`。缺失字段保留零值，`supplier` 只查找成员，未读取其值。
 - 结束 `json_object_put(obj)`（注释说明修复过 put(json_temp) 的误用崩溃——borrowed reference 不应 put）。`free(str)`、`fclose`。
-- 返回堆数组（调用方 free）。fopen 失败/malloc 失败/fread 失败均清理返回 NULL。
-- **潜在点**：`ftell` 返回 -1 时 `malloc(len+1)=malloc(0)`、`fread(...,-1,...)` 未防护（`apn.c:206-215`）；正常文件不触发，异常文件需实测。
+- 成功时返回由调用方 `free()` 的堆数组。文件打不开、分配或读取失败、JSON 解析失败、缺少 `apn` 成员或数组为空时返回 NULL。
 
 ### `int set_apn(char *iccid)`（`apn.c:299-373`）—— **运行期实际使用**
 1. 拼 `json_path = "/usr/dial/apn.json"`（`apn.c:305`）。
 2. `apn_load_from_json` 载入，打 `[APN] load … count=N`。
-3. 若 count>0 且非空：遍历，`strcmp(p_apn_obj[i].iccid, iccid)==0` **精确匹配**（符合 CLAUDE.md 约定），命中则拷 apn_name/username/password/ip_ver=V4，打 `[APN] matched`，break（`apn.c:310-325`）。
-   - 未命中（`i==apn_obj_count`）：打 `[APN] iccid not matched … fall back`（`apn.c:326-329`）。
-   - 命中：`ql_data_call_set_apn_config(DATA_CALL_APN_PUBLIC=6, &apn_cfg)`（`apn.c:338`）。**写入 profile 6，符合 CLAUDE.md 强约定**。失败 free+return -1。
-4. 若 `p_apn_obj==NULL || i==apn_obj_count || apn_obj_count==0`（未命中/无文件）：memset apn_cfg，**apn_name 置空串**（注释：让模组自动选 APN，不再写死 "apnpublic"），ip_ver=V4，`ql_data_call_set_apn_config(6, &apn_cfg)`（`apn.c:348-368`）。失败 `ALOGE` + free + return -1。
-5. `free(p_apn_obj)`，return ret（QL_ERR_OK）。
+3. 数组非空时用 `strcmp(p_apn_obj[i].iccid, iccid) == 0` 找第一条精确匹配。命中后清零配置，拷贝 APN、用户名和密码，设置 `QL_NET_IP_VER_V4`，写入 profile 6（`apn.c:308-344`）。配置失败时记录 SDK 返回码并释放数组，返回 -1。
+4. 未读到数组或未匹配时，用零初始化配置，令 `apn_name` 为空串，设置 `QL_NET_IP_VER_V4`，写入 profile 6（`apn.c:348-368`）。配置失败时同样记录 SDK 返回码并释放数组，返回 -1。
+5. 释放数组，返回 `QL_ERR_OK`（`apn.c:371-372`）。
 
-- **注意**：命中分支与兜底分支**都写 profile 6**；兜底写空 apn_name（自动 APN）。这两步**串行**：若命中已成功 set，条件 `i==apn_obj_count` 为假、`p_apn_obj!=NULL`、`apn_obj_count>0`，则第 4 段不执行——命中时**只 set 一次**（正确）。
+两个分支互斥，命中后写入失败也会直接返回。`dial_loop()` 忽略 `sim_get_iccid()` 的返回值，即使读卡失败仍会将缓冲区传给 `set_apn()`，后者允许空串参与比较。无论 `set_apn()` 成败，`dial_loop()` 都继续创建数据连接并尝试配置 profile 6（`dial.c:293,333-335,355-382`）。`dial.c:288` 的“默认 apnpublic”是旧注释，兜底分支以 `apn.c:354-362` 为准。
 
 ## 四、关键分支/阈值
 
 | 位置 | 内容 |
 |---|---|
-| `apn.c:312` | ICCID `strcmp` 精确匹配（CLAUDE.md 约定） |
-| `apn.c:338/362` | 均写 `DATA_CALL_APN_PUBLIC=6`（CLAUDE.md 强约定） |
-| `apn.c:321/360` | `ip_ver=QL_NET_IP_VER_V4`（CLAUDE.md 约定） |
-| `apn.c:348` | 兜底条件：无对象/未命中/count=0 → 空 APN 自动选 |
+| `apn.c:312` | ICCID `strcmp` 精确匹配 |
+| `apn.c:338,362` | 均写 `DATA_CALL_APN_PUBLIC`（6） |
+| `apn.c:321,360` | 两个分支都显式设置 `QL_NET_IP_VER_V4` |
+| `apn.c:348-362` | 无记录或未命中时写入空 APN |
 
 ## 五、潜在问题 / 需实测确认
 
-1. **`data_call_service_error_cb` 在 apn.c:26 是非 static 的死代码**：dial.c:114 的同名函数是 static，故无链接冲突；但 apn.c 的非 static 版本占用全局符号名且无调用者，建议改 static 或删除以消除隐患。
-2. `apn_load_from_json` 对 `ftell` 返回 -1（fseek 失败）无防护（`apn.c:206`），`malloc(0)`/`fread(负数)` 风险，正常路径不触发，异常文件需实测。
-3. `apn_set`（`apn.c:174`）用 `sprintf(cfg.apn_name, "apn%d", profile_idx)` 无长度保护，但无调用者。
-4. CLAUDE.md 提到"APN7 私网"，代码注释 `apn.c:336` 也写 APN7 私网，但**实际只用 APN6 公网 profile**，私网 profile 7 代码未体现写入逻辑（需实测确认私网卡是否走别的路径/暂未实现）。
-5. `apn_get_idx`（apn.h:80 声明）在 apn.c 中**无定义**——若被引用会链接失败，当前无调用者。
+1. `apn_load_from_json()` 未检查 `fseek()` 结果，也未检查 `ftell()` 的负值及长度向 `int` 的转换（`apn.c:205-215`）。例如长度为 -1 时会请求 `malloc(0)`，若分配返回非 NULL，`fread()` 会接收转成 `size_t` 的长度。
+2. JSON 解析后，`apn` 成员未做数组类型检查便传给 `json_object_array_length()`。字段值也未检查类型或 `json_object_get_string()` 的 NULL 返回值便传给 `strncpy()`（`apn.c:226-277`）。这些输入能否安全走到兜底，取决于实际 JSON 值和设备所用 json-c 行为。
+3. 匹配日志 `[APN] matched` 会原样输出 ICCID、用户名和密码（`apn.c:322`）。未调用的示例 `apn_set()` 则用 `sprintf()` 和 `strcpy()` 写配置字段（`apn.c:174-176`）。
+4. `apn.c:335-336` 的注释提到公网 profile 6 和私网 profile 7。基线运行期无 profile 7 配置分支。空 APN 下模组的自动选择结果、私网卡在目标配置中的表现需实测。
+5. `apn_get_idx()` 只在 `apn.h:80` 声明，基线源码中无定义及调用点。

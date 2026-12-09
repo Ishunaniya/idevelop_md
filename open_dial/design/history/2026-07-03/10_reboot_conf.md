@@ -1,10 +1,10 @@
 # 10 — reboot_conf/dial_reboot_conf.c + .h
 
+> 历史基线：`open_dial v1.28.5`（`01f4e3e`）。详见[总览](00_总览.md)。
+
 ## 一、文件职责概述
 
-早期"断网超时→整机 reboot"的持久化配置与重启机制。**核心重启逻辑当前已停用**：`main.c:292` 明确注释掉了 `handle_dial_up_down()`。当前运行期只用到其中的**读配置 / 读 SIM 状态 / 读信号强度**三项，重启动作（`perform_reboot`/`handle_dial_up_down`/`THRESHOLD_TIME`）为**遗留死代码**（编译进二进制但无调用）。
-
-> 与 CLAUDE.md 一致：v1.28.0 起分级恢复放弃"整机重启"，L3 改为纯 `exit` 重拉。本模块的 `reboot` 机制正是被取代的旧方案。
+此模块保留了早期超时整机重启方案。在基线中，`main.c:290-295` 只在启动时读配置（必要时尝试初始化落盘）、检查 SIM、查询 CSQ、把 `ql_netd_status` 写为 0，并打印配置。这段代码位于单实例检查、`SIGCHLD` 注册和 SD 日志初始化之前。`handle_dial_up_down()` 的调用已注释（main.c:292），运行期分级恢复由 `dial.c` 负责，L3 以 `exit(1)` 结束拨号进程（dial.c:843-862）。
 
 ## 二、配置与结构（dial_reboot_conf.h）
 | 宏/字段 | 值/类型 | 含义 |
@@ -16,47 +16,46 @@
 | `Config.restart_flag` | int | 0 未重启 / 1 已重启（.h:12） |
 | `Config.first_disconnect` | int | 首次断网标记（.h:13，读配置时恒置 0） |
 | `Config.signal_strength` | int | 信号强度（.h:14） |
-| `Config.sim_status` | int | SIM 状态（.h:15，注释称 0 好/1 坏，实际存的是 sim_init/iccid 返回码） |
-| `Config.ql_netd_status` | int | ql_netd 运行状态 0 运行/1 未运行（.h:16，**代码中从未赋值**） |
+| `Config.sim_status` | int | `sim_init` 或 `sim_get_iccid` 的返回码（.h:15 的注释称 0 好 / 1 坏） |
+| `Config.ql_netd_status` | int | .h:16 约定 0 运行 / 1 未运行。`main.c:294` 直接置 0，未查询进程状态 |
 | `g_config` | 全局 Config | 全局配置实例（.c:10，extern .h:20） |
 
 ## 三、逐函数分析
 
-### `void read_config(void)`（.c:13-30）—— **运行期使用**（main.c:290）
-- 打开 `CONFIG_FILE`；文件不存在则初始化 `uptime=get_uptime()`、`restart_flag=0`、`first_disconnect=0` 并 `write_config()` 落盘后 return（.c:17-24）。
-- 存在则 `fscanf("%d,%d", &uptime, &restart_flag)`，`first_disconnect` 恒置 0（.c:27-28）。
+### `read_config()`（.c:13-30，启动调用见 main.c:290）
+- 以读模式打开 `CONFIG_FILE`。凡 `fopen` 失败（包括文件不存在），均设置 `uptime=get_uptime()`、`restart_flag=0`、`first_disconnect=0`，再调用 `write_config()`（.c:14-24）。
+- 打开成功时用 `fscanf("%d,%d", &uptime, &restart_flag)` 读取，随后把 `first_disconnect` 置 0。扫描结果未检查（.c:26-29）。
 
-### `void write_config(void)`（.c:33-41）
-- 以 `"w"` 打开写 `"%d,%d\n"`（只持久化 uptime、restart_flag）。**打开失败直接 `exit(1)`**（.c:36-38）——注意这是硬退出。
+### `write_config()`（.c:33-41）
+- 以 `"w"` 打开写 `"%d,%d\n"`（只写 `uptime` 和 `restart_flag`）。打开失败直接 `exit(1)`。`fprintf` 与 `fclose` 的返回值未检查（.c:33-41）。
 
-### `int get_uptime(void)`（.c:59-72）—— **运行期使用**
-- 读 `/proc/uptime` 取浮点秒数取整返回。**读失败 `exit(1)`**（.c:61-64）。上方 44-56 行有一份读整数版被注释。
+### `get_uptime()`（.c:59-72）
+- 读 `/proc/uptime` 的第一个浮点秒数并截去小数部分。`fopen` 失败时 `exit(1)`（.c:60-64），扫描失败未处理，局部变量 `uptime` 可能未初始化（.c:66-71）。44-56 行保留了注释掉的整数版本。
 
-### `int get_signal_csq(void)`（.c:75-98）—— **运行期使用**（main.c:293）
-- `popen("serial_atcmd at+csq")`，逐行找 `+CSQ:`，`sscanf("+CSQ: %d,")` 取第一个数（信号强度）。找不到/失败返回 -1。
+### `get_signal_csq()`（.c:75-98，启动调用见 main.c:293）
+- `popen("serial_atcmd at+csq", "r")`，找到首个包含 `+CSQ:` 的行即按以 `+CSQ:` 开头的格式读取第一个整数。打开失败、没有匹配行或该行解析失败时返回初值 -1，忽略 `pclose` 返回值（.c:75-98）。
 
-### `int is_connection_down(void)`（.c:102-105）
-- `system("ping -c 10 8.8.8.8")`，返回值非 0 即视为断开。**运行期连通性检测走 misc.c，此函数无调用者**（需实测确认）。
+### `is_connection_down()`（.c:102-105）
+- 执行 `ping -c 10 8.8.8.8 > /dev/null 2>&1`，把 `system` 的非 0 返回值视为断开。基线无调用者，启动和运行期的探测均调用 `misc.c:599` 的 `test_can_ping_google()`（main.c:375,381；dial.c:616）。
 
-### `void check_sim_status(void)`（.c:108-122）—— **运行期使用**（main.c:291）
-- `sim_init()`；失败 `ALOGE` + `sleep(2)`；成功则 `sim_get_iccid(iccid)`。把返回码存入 `g_config.sim_status`（.c:121）。注释强调"只开机调一次防止多次读写 SIM"（.c:107）。
+### `check_sim_status()`（.c:108-122，启动调用见 main.c:291）
+- `sim_init()` 失败时用 `ALOGE` 报错并 `sleep(2)`，成功则调用 `sim_get_iccid(iccid)`。把最后执行的 SIM 操作的返回码存入 `g_config.sim_status`（.c:108-122，sim/sim.c:25-39,113-143）。该函数在 `main` 启动路径中调用一次，`dial_loop()` 随后还会再次初始化 SIM 并读 ICCID（dial.c:327-334）。
 
-### `void handle_dial_up_down(void)`（.c:156-177）—— **已停用**
-- 逻辑：`check_pre_conditions()` 不满足则跳过；`restart_flag==1` 直接返回；否则若 `当前uptime - g_config.uptime > THRESHOLD_TIME` 则置 `restart_flag=1`、`write_config()`、`perform_reboot()`。
+### `handle_dial_up_down()`（.c:156-177，已停用）
+- `check_pre_conditions()` 通过且 `restart_flag==0` 时比较 `当前 uptime - 持久化 uptime`，严格大于 `THRESHOLD_TIME` 才把标记置 1、写配置并调用 `perform_reboot()`。比较基准是配置内的开机秒数，函数体未调用 `is_connection_down()`。
 - **main.c:292 已注释此调用 → 整条断网重启链路不生效。**
 
-### `int check_pre_conditions(void)`（.c:125-133）
-- 条件：`signal_strength>20 && sim_status>=0 && ql_netd_status==0` 才返回 1。`ql_netd_status` 从未被赋值（默认 0），`signal_strength` 由 `get_signal_csq()` 现取。仅被 `handle_dial_up_down` 调用 → 随之停用。
+### `check_pre_conditions()`（.c:125-133）
+- 重新调用 `get_signal_csq()` 后仅在 `signal_strength>20 && sim_status>=0 && ql_netd_status==0` 时返回 1。其唯一调用方为停用的 `handle_dial_up_down()`。
 
-### `void perform_reboot(void)`（.c:136-153）—— **已停用**
-- 写 `REBOOT_FILE`=1 → `sleep(10)` → `system("reboot")`。仅被停用的 `handle_dial_up_down` 调用。
+### `perform_reboot()`（.c:136-153，已停用）
+- 打开 `REBOOT_FILE` 失败时 `perror` 并返回。打开成功则写入 `1\n`，等待 10 秒并执行 `system("reboot")`。其唯一调用方是已停用的 `handle_dial_up_down()`。
 
-### `void print_config(void)`（.c:181-189）
-- 调试打印 g_config 各字段。
+### `print_config()`（.c:181-189）
+- 用 `printf` 输出 `g_config` 的全部字段（main.c:295）。
 
 ## 四、关键点 / 潜在问题
 1. **重启机制整体停用**：`handle_dial_up_down`/`perform_reboot`/`check_pre_conditions`/`is_connection_down`/`THRESHOLD_TIME` 均无生效调用路径（main.c:292 注释），属遗留代码。恢复策略已由 dial.c 的 L1/L2/L3 接管。
-2. **多处 `exit(1)` 是硬退出**：`write_config`/`get_uptime` 打开 `/proc/uptime` 或配置文件失败即 `exit(1)`。`get_uptime` 在 `read_config` 首次初始化时被调用；若 `/proc/uptime` 不可读会导致进程启动即退出（需实测确认此路径风险）。
-3. `sim_status` 字段语义与注释不符：注释说 0 好/1 坏，实际存的是 `sim_init`/`sim_get_iccid` 的返回码（QL_ERR_OK=0 或 -1）。
-4. `ql_netd_status` 声明但全程未赋值，`check_pre_conditions` 依赖它（默认 0 恰好满足）——随重启逻辑停用已无影响。
-5. **中文 `printf`/`perror` 输出**：本模块沿用 `printf`/`perror` 而非 `dial_log`，日志不落 SD（与其他模块的 dial_log 风格不一致）。
+2. 即使整机重启链路已停用，启动时的配置初始化仍可因 `/proc/uptime` 或配置文件无法打开而以 `exit(1)` 退出。两个 `fscanf` 都未检查转换次数（.c:27,67）。
+3. `sim_status` 记录 SIM 封装层的成功码 `QL_ERR_OK`（0）或失败码 -1。`ql_netd_status` 在启动时恒为 0，只表示代码写入的占位值。
+4. 本模块的配置和命令诊断通过 `printf`、`perror` 或 `ALOGE` 输出，相关 SIM 封装还调用 `dial_log`。这些启动调用发生在 `log_init()` 之前（main.c:290-295,340）。
