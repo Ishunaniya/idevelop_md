@@ -236,6 +236,8 @@ flowchart TD
 
 ## 5. action 清单与文件去向
 
+在终端网页上导入、导出 Modbus 和 MQTT/IEC 点表，以及检查配置是否生效，见[终端网页点表导入导出操作指南](终端网页点表导入导出操作指南.md)。
+
 下表的请求方法来自 `www/route_*.txt`；处理函数名来自 `src/webserver_init.c`。导入表中的 JSON 是转换脚本实际生成后由 C 代码移动到设备目录的文件。
 
 | 类别 | 加载 GET | 导入 POST / 脚本 | 导出 POST / 目标文件 |
